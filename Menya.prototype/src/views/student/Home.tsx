@@ -1,27 +1,27 @@
 import { useState } from "react";
-import { Plus, ArrowRight, BookPlus, PartyPopper } from "lucide-react";
+import { Plus, ArrowRight, BookPlus } from "lucide-react";
 import { Link } from "react-router";
+import RequestSessionDialog from "../../components/student/RequestSessionDialog";
 import ZoomModal from "../../components/ZoomModal";
-import SessionStatusPill from "../../components/SessionStatusPill";
-import ScheduleModal from "../../components/ScheduleModal";
-import JourneyMap from "../../components/student/JourneyMap";
 import StreakCard from "../../components/student/StreakCard";
+import SessionsCalendar from "../../components/student/SessionsCalendar";
 import AchievementShelf from "../../components/student/AchievementShelf";
 import { useStudentAchievements } from "../../hooks/useStudentAchievements";
 import {
-  studentSessionHistory, studentModules, tutorNameById,
+  studentModules, tutorNameById,
 } from "../../data";
 import {
-  achievements, achievementGapLabel, getCourseIcon, goalProgress, goalLabel,
-  chapterAction, courseCompletion,
+  achievements, getCourseIcon, goalProgress, goalLabel,
+  chapterAction, courseCompletion, courseSlug,
 } from "../../lib/constants";
 import { useSessions } from "../../context/SessionsContext";
 import { useStudentGoals } from "../../hooks/useStudentGoals";
 import { useStudentActivity } from "../../context/StudentActivityContext";
 import { useCurrentStudent } from "../../hooks/useCurrentStudent";
 import { useEnrollment } from "../../hooks/useEnrollment";
-import { useCurriculum } from "../../context/CurriculumContext";
+import { useStudentCurriculum } from "../../hooks/useStudentCurriculum";
 import { subjectColor, subjectTint } from "../../lib/subject";
+import { bySessionStart } from "../../lib/sessionOrder";
 
 function greeting(date = new Date()): string {
   const h = date.getHours();
@@ -30,40 +30,30 @@ function greeting(date = new Date()): string {
   return "Good evening";
 }
 
-// A small ring for "how far through this chapter", in the subject colour.
-function ChapterRing({ pct, course }: { pct: number; course: string }) {
-  const size = 72;
-  const r = (size - 10) / 2;
-  const circ = 2 * Math.PI * r;
-  return (
-    <div className="relative flex-shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${pct}% of this chapter done`}>
-      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }} aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--muted)" strokeWidth={8} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={subjectColor(course)} strokeWidth={8}
-          strokeDasharray={circ} strokeDashoffset={circ - (pct / 100) * circ} strokeLinecap="round"
-          className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700" />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-foreground">{pct}%</span>
-    </div>
-  );
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// The greeting's one line of encouragement: what the student has put in so
+// far (modules finished, tutoring sessions), or a fresh-start line if nothing yet.
+function effortLine(modules: number, sessions: number) {
+  if (modules === 0 && sessions === 0) return <>Your journey starts today. Let's go!</>;
+  const parts = [
+    modules > 0 && <span key="m" className="font-bold">{plural(modules, "module")}</span>,
+    sessions > 0 && <span key="s" className="font-bold">{plural(sessions, "session")}</span>,
+  ].filter(Boolean);
+  return <>You've finished {parts.length === 2 ? <>{parts[0]} and {parts[1]}</> : parts[0]} so far. Keep going!</>;
 }
 
 export default function StudentHome() {
   const student = useCurrentStudent();
-  const [modal, setModal] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
   const { sessions, updateSession } = useSessions();
   const { goals } = useStudentGoals();
   const { courses: enrolledCourses } = useEnrollment();
-  const { courses: curriculumCourses } = useCurriculum();
+  const curriculumCourses = useStudentCurriculum();
   const { streak, studyDaysThisWeek, sessionsThisWeek, logSessionAttended } = useStudentActivity();
   const badges = useStudentAchievements();
 
-  const sessionHistory = studentSessionHistory[student.id] ?? [];
-  const studyHours = Math.round(sessionHistory.reduce((sum, h) => sum + h.duration, 0) / 60);
   const firstName = student.name.split(" ")[0];
-
-  // Same progress figure the badges use (see useStudentAchievements).
-  const computedProgress = badges.progress;
 
   // "Up next": the first active module (across every enrolled course) that
   // still has an actionable next step, resolved the same way My Courses
@@ -78,203 +68,171 @@ export default function StudentHome() {
         : null;
     })
     .find((x): x is NonNullable<typeof x> => x !== null);
-  const nextUpChapterPct = nextUp
-    ? Math.round((nextUp.chapter.modules.filter((m) => m.status === "completed").length / nextUp.chapter.modules.length) * 100)
-    : 0;
 
-  // Courses on the journey map: every enrolled course that exists in the
-  // curriculum, opening on the one the "Up next" card points at.
+  // Home: one progress bar per enrolled course, all shown at once.
+  // Each row links to that course's next module (the first one in progress,
+  // else the first not started), or to My Courses once it's all done.
   const journeyCourses = enrolledCourses
     .map((name) => curriculumCourses.find((c) => c.name === name))
-    .filter((c): c is NonNullable<typeof c> => !!c);
-  const [journeyCourseName, setJourneyCourseName] = useState<string | null>(null);
-  const journeyCourse =
-    journeyCourses.find((c) => c.name === journeyCourseName) ??
-    journeyCourses.find((c) => c.name === nextUp?.mod.course) ??
-    journeyCourses[0];
+    .filter((c): c is NonNullable<typeof c> => !!c)
+    .map((course) => {
+      const stops = course.chapters.flatMap((ch) => ch.modules.map((m, i) => ({ m, chapterId: ch.id, index: i })));
+      const done = stops.filter((s) => s.m.status === "completed").length;
+      const next = stops.find((s) => s.m.status === "in-progress") ?? stops.find((s) => s.m.status === "not-started");
+      return { course, total: stops.length, done, pct: courseCompletion(curriculumCourses, course.name), next };
+    });
 
-  const studentSessions = sessions.filter((s) => s.student === student.name);
+  const studentSessions = sessions.filter((s) => s.student === student.name).sort(bySessionStart);
   const upcomingSessions = studentSessions.filter((s) => s.status !== "completed").slice(0, 3);
   const [activeSession, setActiveSession] = useState<typeof upcomingSessions[number] | null>(null);
-
-  const nextBadge = badges.next;
+  const liveSession = upcomingSessions.find((s) => s.status === "in-progress" && !!s.meetingId);
 
   return (
-    <div className="p-6 space-y-5 max-w-screen-xl mx-auto">
-      {/* Greeting + streak */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 bg-card border border-border rounded-xl p-6 flex flex-col justify-center gap-4">
+    // On wide screens the page breaks out of <main>'s padding (px-6 py-5) so
+    // the right column is a full-height side panel, like the nav sidebar and
+    // the Past sessions panel on My Schedule. Phones keep the stacked cards.
+    <div className="p-6 lg:p-0 lg:-mx-6 lg:-my-5 lg:flex lg:min-h-[calc(100%+2.5rem)]">
+      <div className="flex-1 min-w-0 space-y-4 lg:px-12 lg:py-11">
+        {/* Live now: a tutor is waiting, so this beats everything else on the
+            page. Only shown while a session is actually live. */}
+        {liveSession && (
+          <div
+            className="flex items-center gap-3 flex-wrap rounded-xl border px-4 py-3 border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-50"
+            role="status"
+          >
+            <span className="relative flex w-3 h-3 flex-shrink-0" aria-hidden>
+              <span className="absolute inset-0 rounded-full bg-emerald-500 motion-safe:animate-ping opacity-60" />
+              <span className="relative w-3 h-3 rounded-full bg-emerald-500" />
+            </span>
+            <p className="flex-1 min-w-[200px] text-sm">
+              <span className="font-bold">{liveSession.course}</span> with {tutorNameById(liveSession.tutorId)} is <span className="font-bold">live now</span>.
+            </p>
+            <button
+              onClick={() => setActiveSession(liveSession)}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold bg-emerald-700 text-white hover:bg-emerald-800 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300 transition-colors"
+            >
+              Join now
+            </button>
+          </div>
+        )}
+
+        {/* Greeting: plain text, no card. Up next is the one card on this
+            side, so the thing to do stands out. */}
+        <div>
           <h2 className="font-display font-bold text-foreground text-2xl sm:text-3xl leading-tight">
             {greeting()}, {firstName}!
           </h2>
-          {nextBadge ? (
-            <div className="flex items-center gap-3">
-              <span
-                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: `${nextBadge.achievement.color}1F` }}
+          <p className="text-base text-foreground mt-1.5">
+            {effortLine(badges.input.modulesDone, student.sessions)}
+          </p>
+        </div>
+
+        {/* Up next: the only card here. Accents (stripe, label,
+            Resume) use the primary colour; only the course icon keeps its
+            course colour. */}
+        {nextUp && (
+          <Link
+            to={`/student/module/${nextUp.chapter.id}/${nextUp.action.moduleIndex}`}
+            className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 border border-border hover:border-primary/40 transition-colors rounded-xl p-5 group overflow-hidden relative"
+          >
+            <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-primary" />
+            <div className="flex items-center gap-4 flex-1 min-w-0 pl-1">
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 [&_svg]:w-6 [&_svg]:h-6"
+                style={{ backgroundColor: subjectTint(nextUp.mod.course), color: subjectColor(nextUp.mod.course) }}
               >
-                <nextBadge.achievement.Icon className="w-5 h-5" style={{ color: nextBadge.achievement.color }} />
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-foreground">
-                  <span className="font-bold">{achievementGapLabel(nextBadge.achievement.metric, nextBadge.remaining)}</span>
-                  {" "}to unlock <span className="font-bold">{nextBadge.achievement.label}</span>
+                {getCourseIcon(nextUp.mod.course)}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wide text-primary">Up next</p>
+                <p className="text-lg font-display font-bold text-foreground leading-tight line-clamp-2 sm:truncate">{nextUp.action.moduleTitle}</p>
+                <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2 sm:truncate">
+                  {nextUp.mod.course} · {nextUp.chapter.title} · Module {(nextUp.action.moduleIndex ?? 0) + 1} of {nextUp.chapter.modules.length}
                 </p>
-                <div className="mt-1.5 h-2 max-w-sm bg-muted rounded-full overflow-hidden">
-                  <div className="h-full rounded-full bg-brand-amber motion-safe:transition-all" style={{ width: `${nextBadge.pct}%` }} />
-                </div>
               </div>
             </div>
+            <span
+              className="self-start sm:self-auto flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold flex-shrink-0 bg-primary text-primary-foreground group-hover:bg-primary/90 transition-colors"
+            >
+              {nextUp.action.label}
+            </span>
+          </Link>
+        )}
+
+        {/* Course progress: a simple progress bar for every course at once
+            (a plain section, no card) */}
+        <section className="pt-4">
+          <h2 className="text-lg font-display font-bold text-foreground mb-3">Course progress</h2>
+          {journeyCourses.length > 0 ? (
+            <ul className="space-y-1">
+              {/* One line per course: name, bar, percentage, module count */}
+              {journeyCourses.map(({ course, total, done, pct, next }) => (
+                <li key={course.name}>
+                  <Link
+                    to={next ? `/student/module/${next.chapterId}/${next.index}` : `/student/learning#${courseSlug(course.name)}`}
+                    className="flex items-center gap-2 sm:gap-3 rounded-xl -mx-2 px-2 py-2.5 hover:bg-muted/50 motion-safe:transition-colors"
+                  >
+                    <span
+                      // Icon hidden on phones so the bar keeps room
+                      className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center flex-shrink-0"
+                      style={{ backgroundColor: subjectTint(course.name), color: subjectColor(course.name) }}
+                    >
+                      {getCourseIcon(course.name)}
+                    </span>
+                    <span className="w-[5.5rem] sm:w-28 text-sm font-bold text-foreground truncate flex-shrink-0">{course.name}</span>
+                    <span
+                      className="flex-1 min-w-[60px] h-3 bg-muted rounded-full overflow-hidden"
+                      role="progressbar"
+                      aria-valuenow={pct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`${course.name} progress`}
+                    >
+                      <span className="block h-full rounded-full bg-brand-amber motion-safe:transition-all" style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="w-10 text-right text-sm font-bold text-foreground flex-shrink-0">{pct}%</span>
+                    <span className="w-11 sm:w-24 text-right text-xs font-mono text-muted-foreground flex-shrink-0">
+                      {done}/{total}<span className="hidden sm:inline"> modules</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="flex items-center gap-2 text-sm text-foreground">
-              <PartyPopper className="w-5 h-5 text-brand-amber" /> You've earned every badge. Amazing work!
-            </p>
+            <div className="flex items-center gap-3 py-6">
+              <BookPlus className="w-5 h-5 text-primary flex-shrink-0" />
+              <p className="text-sm text-muted-foreground flex-1">Pick a course to start your journey.</p>
+              <Link to="/student/learning" className="text-sm font-semibold text-primary hover:underline">Browse courses</Link>
+            </div>
           )}
-        </div>
-        <StreakCard streak={streak} />
+        </section>
       </div>
 
-      {/* Up next */}
-      {nextUp && (
-        <Link
-          to={`/student/module/${nextUp.chapter.id}/${nextUp.action.moduleIndex}`}
-          className="student-card-hover flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 bg-card border-2 rounded-xl p-5 sm:p-6 group"
-          style={{
-            borderColor: subjectTint(nextUp.mod.course, 45),
-            backgroundImage: `linear-gradient(100deg, ${subjectTint(nextUp.mod.course, 12)}, transparent 75%)`,
-          }}
-        >
-          <div className="flex items-center gap-4 flex-1 min-w-0">
-            <div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 [&_svg]:w-8 [&_svg]:h-8"
-              style={{ backgroundColor: subjectTint(nextUp.mod.course, 18), color: subjectColor(nextUp.mod.course) }}
-            >
-              {getCourseIcon(nextUp.mod.course)}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wide" style={{ color: subjectColor(nextUp.mod.course) }}>
-                Up next
-              </p>
-              <p className="text-xl font-display font-bold text-foreground leading-tight line-clamp-2 sm:truncate">{nextUp.action.moduleTitle}</p>
-              <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2 sm:truncate">
-                {nextUp.mod.course} · {nextUp.chapter.title} · Module {(nextUp.action.moduleIndex ?? 0) + 1} of {nextUp.chapter.modules.length}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-4 sm:gap-5 flex-shrink-0">
-            <ChapterRing pct={nextUpChapterPct} course={nextUp.mod.course} />
-            <span
-              className="flex items-center gap-2 px-6 py-3 rounded-full text-base font-bold group-hover:brightness-110 motion-safe:transition"
-              style={{ backgroundColor: subjectColor(nextUp.mod.course), color: "var(--card)" }}
-            >
-              {nextUp.action.label} <ArrowRight className="w-5 h-5" />
-            </span>
-          </div>
-        </Link>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 space-y-4 min-w-0">
-          {/* My Journey: each course as a winding path of modules */}
-          <div className="bg-card border border-border rounded-xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <h2 className="text-lg font-display font-bold text-foreground">My Journey</h2>
-              {journeyCourses.length > 1 && (
-                <div className="flex flex-wrap gap-2" role="tablist" aria-label="Course">
-                  {journeyCourses.map((c) => {
-                    const active = c.name === journeyCourse?.name;
-                    return (
-                      <button
-                        key={c.name}
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setJourneyCourseName(c.name)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold border-2 motion-safe:transition-colors"
-                        style={active
-                          ? { backgroundColor: subjectTint(c.name, 14), borderColor: subjectColor(c.name), color: subjectColor(c.name) }
-                          : { borderColor: "var(--border)", color: "var(--muted-foreground)" }}
-                      >
-                        {getCourseIcon(c.name)} {c.name}
-                        <span className="font-mono text-xs opacity-80">{courseCompletion(curriculumCourses, c.name)}%</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            {journeyCourse ? (
-              <JourneyMap course={journeyCourse} />
-            ) : (
-              <div className="flex items-center gap-3 py-6">
-                <BookPlus className="w-5 h-5 text-primary flex-shrink-0" />
-                <p className="text-sm text-muted-foreground flex-1">Pick a course to start your journey.</p>
-                <Link to="/student/learning" className="text-sm font-semibold text-primary hover:underline">Browse courses</Link>
-              </div>
-            )}
-          </div>
-
-          {/* Upcoming Sessions — not just today, so this card isn't empty on
-              non-session days; the full list still lives on the Schedule page. */}
-          {upcomingSessions.length > 0 && (
-            <div className="bg-card border border-border rounded-xl p-5">
-              <h2 className="text-sm font-semibold text-foreground mb-3">Upcoming Sessions</h2>
-              <div className="divide-y divide-border">
-                {upcomingSessions.map((s) => (
-                  <div key={s.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                      style={{ backgroundColor: subjectTint(s.course) }}>
-                      <span style={{ color: subjectColor(s.course) }}>
-                        {getCourseIcon(s.course)}
-                      </span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">{s.course}</p>
-                      <p className="text-[11px] font-mono text-muted-foreground">{tutorNameById(s.tutorId)} · {s.time} · {s.clock}</p>
-                    </div>
-                    <SessionStatusPill status={s.status} />
-                    {s.status === "in-progress" && s.meetingId && (
-                      <button
-                        onClick={() => setActiveSession(s)}
-                        className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
-                      >
-                        Join
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
+      {/* Right column: two cards. Progress (streak, badges, and goals when
+          set) and Sessions (the calendar). */}
+      <aside className="mt-4 lg:mt-0 lg:w-80 xl:w-96 flex-shrink-0 space-y-4 lg:py-11 lg:pr-8">
+        <StreakCard
+          streak={streak}
+          // With no goals, the Goals section is hidden, so point to them here:
+          // a weekly goal is what keeps a streak going.
+          action={goals.length === 0 && (
+            <Link to="/student/goals" className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-primary hover:underline">
+              Set a weekly goal <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           )}
-        </div>
-
-        <div className="space-y-4">
-          <button
-            onClick={() => setModal(true)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors"
-          >
-            <Plus className="w-4 h-4" /> Request a Session
-          </button>
-
-          {/* Achievements */}
-          <div className="bg-card border border-border rounded-xl p-5">
-            <div className="flex items-baseline justify-between mb-3">
-              <h2 className="text-sm font-semibold text-foreground">Achievements</h2>
-              <Link to="/student/goals" className="text-xs font-semibold text-primary hover:underline">
-                {badges.earned.length}/{achievements.length} · See all
-              </Link>
-            </div>
-            <AchievementShelf data={badges} variant="compact" />
+        >
+          <div className="flex items-baseline justify-between mb-3">
+            <h3 className="text-sm font-semibold text-foreground">Achievements</h3>
+            <Link to="/student/goals" className="text-xs font-semibold text-primary hover:underline">
+              {badges.earned.length}/{achievements.length} · See all
+            </Link>
           </div>
-
-          {/* Goals Snapshot */}
-          <div className="bg-card border border-border rounded-xl p-5">
-            <h2 className="text-sm font-semibold text-foreground mb-3">Goals</h2>
-            {goals.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No goals yet —{" "}
-                <Link to="/student/goals" className="text-primary font-medium hover:underline">set one on the Goals page</Link>.
-              </p>
-            ) : (
+          <AchievementShelf data={badges} variant="icons" />
+          {/* Goals: only when the student has set some. With none, the
+              streak line links to the Goals page instead. */}
+          {goals.length > 0 && (
+            <div className="mt-4 pt-4 border-t border-border">
+              <h3 className="text-sm font-semibold text-foreground mb-3">Goals</h3>
               <div className="space-y-3">
                 {goals.slice(0, 3).map((g) => {
                   const { current, target, pct } = goalProgress(g, { studyDaysThisWeek, sessionsThisWeek });
@@ -285,52 +243,22 @@ export default function StudentHome() {
                         <span className="text-[11px] font-mono text-muted-foreground">{current}/{target}</span>
                       </div>
                       <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                        <div className="h-full rounded-full transition-all bg-brand-amber" style={{ width: `${pct}%` }} />
+                        <div className={`h-full rounded-full transition-all ${pct >= 100 ? "bg-emerald-500" : "bg-brand-amber"}`} style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   );
                 })}
               </div>
-            )}
-          </div>
-
-          {/* Recent Sessions */}
-          <div className="bg-card border border-border rounded-xl p-5">
-            <h2 className="text-sm font-semibold text-foreground mb-3">Recent Sessions</h2>
-            <div className="space-y-2">
-              {sessionHistory.slice(0, 3).map((h, i) => (
-                <div key={i} className="flex items-center gap-2 py-1.5">
-                  <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ backgroundColor: subjectTint(h.course) }}>
-                    <span style={{ color: subjectColor(h.course) }}>{getCourseIcon(h.course)}</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-foreground">{h.course}</p>
-                    <p className="text-[10px] font-mono text-muted-foreground">{h.date}</p>
-                  </div>
-                  <span className={`text-xs font-mono font-semibold ${h.score >= 80 ? "text-emerald-600" : h.score >= 65 ? "text-amber-600" : "text-red-600"}`}>{h.score}</span>
-                </div>
-              ))}
             </div>
-          </div>
+          )}
+        </StreakCard>
 
-          {/* Stats — the streak has its own card at the top. */}
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { label: "Progress", value: `${computedProgress}%` },
-              { label: "Sessions", value: student.sessions },
-              { label: "Study hrs", value: `${studyHours}h` },
-            ].map(({ label, value }) => (
-              <div key={label} className="bg-card border border-border rounded-xl p-3 text-center">
-                <p className="text-2xl font-display font-bold text-foreground">{value}</p>
-                <p className="text-[11px] font-mono text-muted-foreground mt-1 uppercase tracking-wide">{label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+        {/* Sessions as a small calendar: dots on session days, the chosen
+            day's sessions below, plus Request and Past sessions. */}
+        <SessionsCalendar sessions={studentSessions} onJoin={setActiveSession} onRequest={() => setRequestOpen(true)} />
+        <RequestSessionDialog open={requestOpen} onOpenChange={setRequestOpen} student={student} />
+      </aside>
 
-      {modal && <ScheduleModal defaultStudent={student.name} onClose={() => setModal(false)} />}
       {activeSession?.meetingId && (
         <ZoomModal
           meetingId={activeSession.meetingId}

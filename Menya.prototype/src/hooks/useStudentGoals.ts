@@ -44,5 +44,16 @@ export function useStudentGoals() {
     });
   }, [student.id]);
 
-  return { goals, addGoal, removeGoal };
+  // Puts a just-removed goal back where it was (Undo on Goals).
+  const restoreGoal = useCallback((goal: StudentGoal, index: number) => {
+    setGoals((prev) => {
+      if (prev.some((g) => g.id === goal.id)) return prev;
+      const next = [...prev];
+      next.splice(Math.min(index, next.length), 0, goal);
+      localStorage.setItem(goalsKey(student.id), JSON.stringify(next));
+      return next;
+    });
+  }, [student.id]);
+
+  return { goals, addGoal, removeGoal, restoreGoal };
 }
