@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { Users, Flame, Calendar } from "lucide-react";
 import ProgressRing from "../../components/ProgressRing";
 import ScheduleModal from "../../components/ScheduleModal";
@@ -15,6 +16,19 @@ export default function MyStudents() {
   const { user } = useAuth();
   const tutorStudents = getTutorStudents(user?.tutorId ?? CURRENT_TUTOR_ID);
   const [modalStudent, setModalStudent] = useState<{ name: string; needsAttention: boolean } | null>(null);
+
+  // Opened from a student on Home (/tutor/students#student-12): scroll to
+  // that student's card and outline it briefly so it's easy to spot.
+  const location = useLocation();
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (!id) return;
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightId(id);
+    const t = setTimeout(() => setHighlightId(null), 2500);
+    return () => clearTimeout(t);
+  }, [location.hash]);
 
   return (
     <div className="p-6 space-y-6 max-w-screen-xl mx-auto">
@@ -38,7 +52,11 @@ export default function MyStudents() {
           const lastSession = history[0];
 
           return (
-            <div key={student.id} className="bg-card border border-border rounded-xl p-5 flex flex-col gap-4">
+            <div
+              key={student.id}
+              id={`student-${student.id}`}
+              className={`bg-card border rounded-xl p-5 flex flex-col gap-4 scroll-mt-4 transition-shadow duration-500 ${highlightId === `student-${student.id}` ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
+            >
               {/* Header */}
               <div className="flex items-start gap-3">
                 <ProgressRing value={student.progress} size={52} />

@@ -6,6 +6,7 @@ import Avatar from "../../components/Avatar";
 import CourseTag from "../../components/CourseTag";
 import SessionStatusPill from "../../components/SessionStatusPill";
 import ScheduleModal from "../../components/ScheduleModal";
+import TutorCancelSessionDialog from "../../components/tutor/CancelSessionDialog";
 import SessionArtifacts from "../../components/SessionArtifacts";
 import { useSessions } from "../../context/SessionsContext";
 import { useAuth } from "../../context/AuthContext";
@@ -102,6 +103,8 @@ export default function TutorSchedule() {
   const [modal, setModal] = useState(false);
   const [activeSession, setActiveSession] = useState<Session | null>(null);
   const [notesModalSession, setNotesModalSession] = useState<Session | null>(null);
+  // Cancel / Decline confirm first (see TutorCancelSessionDialog).
+  const [confirming, setConfirming] = useState<{ session: Session; mode: "cancel" | "decline" } | null>(null);
   const currentTutor = getTutorById(tutors, tutorId);
   const tutorStudents = getTutorStudents(tutorId);
 
@@ -313,10 +316,11 @@ export default function TutorSchedule() {
                     )}
                     {s.status !== "in-progress" && s.status !== "completed" && (
                       <button
-                        onClick={() => removeSession(s.id)}
+                        data-session-action={s.id}
+                        onClick={() => setConfirming({ session: s, mode: s.requested ? "decline" : "cancel" })}
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 border border-red-300 hover:bg-red-100 transition-colors"
                       >
-                        Cancel
+                        {s.requested ? "Decline" : "Cancel"}
                       </button>
                     )}
                   </div>
@@ -475,6 +479,12 @@ export default function TutorSchedule() {
         ) : null;
       })()}
 
+      <TutorCancelSessionDialog
+        session={confirming?.session ?? null}
+        mode={confirming?.mode ?? "cancel"}
+        onOpenChange={(open) => { if (!open) setConfirming(null); }}
+        onConfirm={(sess) => removeSession(sess.id)}
+      />
       {modal && <ScheduleModal onClose={() => setModal(false)} />}
       {activeSession?.meetingId && (
         <ZoomModal

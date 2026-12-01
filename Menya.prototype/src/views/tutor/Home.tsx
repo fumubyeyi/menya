@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { AlertTriangle, CalendarClock, ClipboardCheck, Clock, HelpCircle, Plus, ChevronRight, Sparkles, Pencil } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarPlus, ClipboardCheck, Clock, HelpCircle, Plus, ChevronRight, Sparkles, Pencil } from "lucide-react";
 import ZoomModal from "../../components/ZoomModal";
 import type { Session } from "../../types";
 import Avatar from "../../components/Avatar";
@@ -9,6 +9,8 @@ import CourseTag from "../../components/CourseTag";
 import SessionStatusPill from "../../components/SessionStatusPill";
 import ScheduleModal from "../../components/ScheduleModal";
 import EditDayPreferenceModal from "../../components/EditDayPreferenceModal";
+import TutorCancelSessionDialog from "../../components/tutor/CancelSessionDialog";
+import { PageHeaderSubtitle } from "../../context/PageHeaderContext";
 import { useSessions } from "../../context/SessionsContext";
 import { useHelpRequests } from "../../context/HelpRequestsContext";
 import { useAuth } from "../../context/AuthContext";
@@ -38,7 +40,7 @@ export default function TutorHome() {
   const { user } = useAuth();
   const { tutors } = useTutors();
   const tutorId = user?.tutorId ?? CURRENT_TUTOR_ID;
-  const { sessions, removeSession } = useSessions();
+  const { sessions, removeSession, updateSession } = useSessions();
   const { attendanceSessions } = useAttendance();
   const { recurringSlots } = useRecurringSlots();
   const { requests: helpRequests, resolveRequest } = useHelpRequests();
@@ -74,7 +76,7 @@ export default function TutorHome() {
   // status alone isn't enough to tell upcoming from past.
   const upcomingQueue = tutorSessions
     .filter((s) => {
-      if (s.status === "completed") return false;
+      if (s.status === "completed" || s.requested) return false;
       const eff = effectiveDate(s);
       return eff === "" || eff >= todayISO;
     })
@@ -110,24 +112,29 @@ export default function TutorHome() {
   const currentTutor = getTutorById(tutors, tutorId);
   const tutorStudents = getTutorStudents(tutorId);
 
-  const attentionStudents = tutorStudents.filter((s) => s.status === "at-risk" || s.status === "needs-support");
+  // Students waiting on the tutor come first on Home:
+  // - "I'm stuck" help requests from this tutor's students, longest-waiting
+  //   first, all shown (they're time-sensitive).
+  // - Sessions a student requested, waiting for Confirm or Decline.
+  const helpRows = helpRequests
+    .filter((r) => r.status === "open")
+    .map((r) => ({ request: r, student: tutorStudents.find((s) => s.id === r.studentId) }))
+    .filter((row): row is { request: typeof row.request; student: NonNullable<typeof row.student> } => !!row.student)
+    .sort((a, b) => a.request.createdAt.localeCompare(b.request.createdAt));
+  const sessionRequests = tutorSessions
+    .filter((s) => s.requested && s.status !== "completed")
+    .filter((s) => { const eff = effectiveDate(s); return eff === "" || eff >= todayISO; })
+    .sort(bySessionStart);
+  const waitingCount = helpRows.length + sessionRequests.length;
 
-  // Open help requests from this tutor's own students — merged into the same
-  // "Needs Attention" list as at-risk/needs-support status, since both are
-  // "look at this student" signals a tutor shouldn't have to cross-reference.
-  const openHelpRequests = helpRequests.filter(
-    (r) => r.status === "open" && tutorStudents.some((s) => s.id === r.studentId)
+  // At-risk / needs-support students. Anyone already in "Asked for help"
+  // shows there instead, so a student isn't listed twice.
+  const attentionRows = tutorStudents.filter(
+    (s) => (s.status === "at-risk" || s.status === "needs-support") && !helpRows.some((h) => h.student.id === s.id)
   );
-  const attentionRows = attentionStudents.map((s) => ({
-    student: s,
-    request: openHelpRequests.find((r) => r.studentId === s.id),
-  }));
-  openHelpRequests
-    .filter((r) => !attentionStudents.some((s) => s.id === r.studentId))
-    .forEach((r) => {
-      const student = tutorStudents.find((s) => s.id === r.studentId);
-      if (student) attentionRows.push({ student, request: r });
-    });
+
+  // Cancel / Decline go through a confirm dialog first.
+  const [confirming, setConfirming] = useState<{ session: Session; mode: "cancel" | "decline" } | null>(null);
 
   const scheduleCheckIn = (studentName: string, requestId?: number) => {
     setCheckInStudent(studentName);
@@ -136,6 +143,103 @@ export default function TutorHome() {
 
   return (
     <div className="p-6 space-y-6 max-w-screen-xl mx-auto">
+      <PageHeaderSubtitle>
+        {waitingCount > 0
+          ? <span className="font-semibold text-foreground">{waitingCount} {waitingCount === 1 ? "student is" : "students are"} waiting on you</span>
+          : "You're all caught up"}
+      </PageHeaderSubtitle>
+
+      {/* Asked for help: "I'm stuck" requests, longest-waiting first */}
+      {helpRows.length > 0 && (
+        <div className="bg-card border border-border rounded-xl p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <HelpCircle className="w-4 h-4 text-blue-600" />
+            <h2 className="text-sm font-semibold text-foreground">Asked for help</h2>
+            <span className="text-[11px] font-mono text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-200 px-2 py-0.5 rounded-full ml-auto">
+              {helpRows.length} waiting
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {helpRows.map(({ student: s, request }) => (
+              <div key={request.id} className="flex flex-col gap-2.5 border border-border rounded-lg p-3">
+                <div className="flex items-center gap-3">
+                  <Avatar name={s.name} size={9} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
+                    <p className="text-[11px] text-muted-foreground">Asked {timeAgo(request.createdAt)}</p>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground bg-muted/40 rounded-lg px-2.5 py-2">
+                  {request.course} · {request.moduleTitle}
+                  {request.note && <span className="block mt-0.5 text-foreground">"{request.note}"</span>}
+                </p>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    onClick={() => resolveRequest(request.id)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground border border-border hover:bg-muted transition-colors"
+                  >
+                    Mark resolved
+                  </button>
+                  <button
+                    onClick={() => scheduleCheckIn(s.name, request.id)}
+                    className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
+                  >
+                    Schedule check-in
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Session requests: a student asked for a session; Confirm or Decline */}
+      {sessionRequests.length > 0 && (
+        <div className="bg-card border border-border rounded-xl p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <CalendarPlus className="w-4 h-4 text-primary" />
+            <h2 className="text-sm font-semibold text-foreground">Session requests</h2>
+            <span className="text-[11px] font-mono text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200 px-2 py-0.5 rounded-full ml-auto">
+              {sessionRequests.length} to confirm
+            </span>
+          </div>
+          <div className="divide-y divide-border">
+            {sessionRequests.map((s) => {
+              const eff = effectiveDate(s);
+              return (
+                <div key={s.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <Avatar name={s.student} size={9} />
+                  <div className="flex-1 min-w-[10rem]">
+                    <p className="text-sm font-medium text-foreground truncate">{s.student}</p>
+                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                      <CourseTag course={s.course} />
+                      <span className="text-[11px] font-mono text-muted-foreground">
+                        {eff ? `${weekdayName(eff)}, ${shortDate(eff)}` : s.time} · {s.clock} · {s.duration}m
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <button
+                      data-session-action={s.id}
+                      onClick={() => setConfirming({ session: s, mode: "decline" })}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground border border-border hover:bg-muted transition-colors"
+                    >
+                      Decline
+                    </button>
+                    <button
+                      onClick={() => updateSession({ ...s, requested: false })}
+                      className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
+                    >
+                      Confirm
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Pending Roll Calls */}
       {pendingRollCalls.length > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-5">
@@ -179,9 +283,8 @@ export default function TutorHome() {
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {(showAllAttention ? attentionRows : attentionRows.slice(0, 2)).map(({ student: s, request }) => {
+            {(showAllAttention ? attentionRows : attentionRows.slice(0, 2)).map((s) => {
               const meta = statusMeta[s.status];
-              const isAttentionStatus = s.status === "at-risk" || s.status === "needs-support";
               return (
                 <div key={s.id} className="flex flex-col gap-2.5 bg-card border border-border rounded-lg p-3">
                   <div className="flex items-center gap-3">
@@ -189,35 +292,16 @@ export default function TutorHome() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
                       <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                        {isAttentionStatus && <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${meta.cls}`}>{meta.label}</span>}
-                        {request && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded font-mono text-blue-700 bg-blue-50 flex items-center gap-1">
-                            <HelpCircle className="w-2.5 h-2.5" /> Asked for help · {timeAgo(request.createdAt)}
-                          </span>
-                        )}
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${meta.cls}`}>{meta.label}</span>
                       </div>
                     </div>
                     <button
-                      onClick={() => scheduleCheckIn(s.name, request?.id)}
+                      onClick={() => scheduleCheckIn(s.name)}
                       className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-700 border border-amber-300 hover:bg-amber-100 transition-colors"
                     >
                       Schedule Check-in
                     </button>
                   </div>
-                  {request && (
-                    <div className="flex items-start gap-2">
-                      <p className="flex-1 text-xs text-muted-foreground bg-muted/40 rounded-lg px-2.5 py-2">
-                        {request.course} · {request.moduleTitle}
-                        {request.note && <span className="block mt-0.5 text-foreground">"{request.note}"</span>}
-                      </p>
-                      <button
-                        onClick={() => resolveRequest(request.id)}
-                        className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground border border-border hover:bg-muted transition-colors"
-                      >
-                        Resolve
-                      </button>
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -353,7 +437,8 @@ export default function TutorHome() {
                       )}
                       {s.status !== "in-progress" && (
                         <button
-                          onClick={() => removeSession(s.id)}
+                          data-session-action={s.id}
+                          onClick={() => setConfirming({ session: s, mode: "cancel" })}
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 border border-red-300 hover:bg-red-100 transition-colors"
                         >
                           Cancel
@@ -419,7 +504,7 @@ export default function TutorHome() {
               return (
                 <div
                   key={s.id}
-                  onClick={() => navigate("/tutor/students")}
+                  onClick={() => navigate(`/tutor/students#student-${s.id}`)}
                   className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/40 cursor-pointer transition-colors"
                 >
                   <ProgressRing value={s.progress} size={40} />
@@ -436,6 +521,12 @@ export default function TutorHome() {
         </div>
       </div>
 
+      <TutorCancelSessionDialog
+        session={confirming?.session ?? null}
+        mode={confirming?.mode ?? "cancel"}
+        onOpenChange={(open) => { if (!open) setConfirming(null); }}
+        onConfirm={(sess) => removeSession(sess.id)}
+      />
       {modal && <ScheduleModal onClose={() => setModal(false)} />}
       {checkInStudent && (
         <ScheduleModal defaultStudent={checkInStudent} defaultType="check-in" onClose={() => setCheckInStudent(null)} />

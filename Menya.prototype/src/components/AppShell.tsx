@@ -29,6 +29,7 @@ const NAV: Record<Role, { to: string; label: string; Icon: React.ElementType; ba
   ],
   tutor: [
     { to: "/tutor/home",        label: "My Home",     Icon: LayoutDashboard },
+    { to: "/tutor/students",    label: "My Students", Icon: Users           },
     { to: "/tutor/schedule",    label: "Schedule",    Icon: CalendarRange   },
     { to: "/tutor/attendance",  label: "Attendance",  Icon: Calendar        },
     { to: "/tutor/search",      label: "Curriculum Search", Icon: Search },
