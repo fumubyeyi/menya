@@ -66,7 +66,8 @@ export default function Sessions() {
     setValue("");
   };
 
-  const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+  // Local calendar dates (toISOString() is UTC, a day ahead in US evenings).
+  const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const todayStr = isoDate(new Date());
   const yesterdayStr = isoDate(new Date(Date.now() - 24 * 60 * 60 * 1000));
 

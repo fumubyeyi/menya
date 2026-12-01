@@ -69,6 +69,9 @@ export interface AttendanceSession {
   // the "log a custom roll call" fallback path.
   slotId?: string;
   notes?: string;
+  // Set when Menya marked this itself (online sessions: present if the student
+  // joined the video session). Cleared once a tutor reviews and saves it.
+  auto?: boolean;
   entries: AttendanceEntry[];
   createdAt: string;
   // Set when the tutor checked in at the entrance kiosk for this session —

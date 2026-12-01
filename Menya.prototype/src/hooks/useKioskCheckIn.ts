@@ -4,6 +4,12 @@ import { useAttendance } from "../context/AttendanceContext";
 import { attendanceForSession, parseGroupLabel, rosterForSession } from "../lib/constants";
 import type { AttendanceSession, Session } from "../types";
 
+// Today's local date (toISOString() is UTC, a day ahead in US evenings).
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 // Shared metadata every AttendanceSession needs regardless of how it's created —
 // factored out so the kiosk's "first tap creates the record" path (below) builds
 // the same shape the tutor's own Attendance page does via saveForSession.
@@ -15,7 +21,7 @@ function attendanceFieldsFor(session: Session) {
     ...(parsed
       ? (parsed.scope === "grade" ? { grades: parsed.grades } : { course: parsed.courseValue })
       : { course: session.course }),
-    date: session.date ?? new Date().toISOString().slice(0, 10),
+    date: session.date ?? localToday(),
     sessionId: session.id,
   };
 }

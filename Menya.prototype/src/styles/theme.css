@@ -105,9 +105,37 @@
   --sidebar-ring: #E3E9EC;
 }
 
+/* Teal primary, shared by students and tutors (tutor-theme), so calls to
+   action and the active page look the same on both sides. A livelier teal
+   from the brand's green-slate family; white text on it is 5.2:1. Program
+   pages keep the calm slate primary. */
+.student-theme,
+.tutor-theme {
+  --primary: #0F7A6C;
+  --primary-foreground: #FFFFFF;
+  --ring: #0F7A6C;
+  --sidebar-primary: #0F7A6C;
+  --sidebar-ring: #0F7A6C;
+  --sidebar-accent: color-mix(in srgb, #0F7A6C 12%, transparent);
+  --sidebar-accent-foreground: #0F7A6C;
+}
+
+/* Dark mode: a glowing teal (8:1 with its dark text) instead of the
+   near-white slate primary, which read as plain grey. */
+.student-theme.dark,
+.tutor-theme.dark {
+  --primary: #2DD4BF;
+  --primary-foreground: #0B2A26;
+  --ring: #2DD4BF;
+  --sidebar-primary: #2DD4BF;
+  --sidebar-ring: #2DD4BF;
+  --sidebar-accent: color-mix(in srgb, #2DD4BF 14%, transparent);
+  --sidebar-accent-foreground: #2DD4BF;
+}
+
 /* Student theme — applied by AppShell only when the signed-in role is student,
-   so program/tutor views (and the brand guideline's "calm system of record"
-   look) are untouched. It adds one colour per subject and rounder cards with
+   on top of the teal primary above; program and tutor views (and the brand
+   guideline's "calm system of record" look) don't get these. It adds one colour per subject and rounder cards with
    a soft lift. (Type is shared app-wide; see the base layer.)
    Every progress bar on the student pages (courses, goals, XP, badges) is
    amber (--brand-amber), so progress always looks the same; subject colours
@@ -117,16 +145,6 @@
    outside this scope. */
 .student-theme {
   --radius: 0.875rem;
-  /* Students get a brighter primary than staff: a livelier teal from the
-     brand's green-slate family, so buttons, the trail and the current step
-     pop. White text on it is 5.2:1. Staff pages keep calm slate. */
-  --primary: #0F7A6C;
-  --primary-foreground: #FFFFFF;
-  --ring: #0F7A6C;
-  --sidebar-primary: #0F7A6C;
-  --sidebar-ring: #0F7A6C;
-  --sidebar-accent: color-mix(in srgb, #0F7A6C 12%, transparent);
-  --sidebar-accent-foreground: #0F7A6C;
   --subject-algebra: #7C3AED;
   --subject-algebra-ii: #4F46E5;
   --subject-pre-alg: #BE185D;
@@ -138,15 +156,6 @@
 }
 
 .student-theme.dark {
-  /* Dark mode: a glowing teal (8:1 with its dark text) instead of the
-     near-white slate primary, which read as plain grey. */
-  --primary: #2DD4BF;
-  --primary-foreground: #0B2A26;
-  --ring: #2DD4BF;
-  --sidebar-primary: #2DD4BF;
-  --sidebar-ring: #2DD4BF;
-  --sidebar-accent: color-mix(in srgb, #2DD4BF 14%, transparent);
-  --sidebar-accent-foreground: #2DD4BF;
   --subject-algebra: #A78BFA;
   --subject-algebra-ii: #818CF8;
   --subject-pre-alg: #F472B6;

@@ -1,3 +1,4 @@
+import { useMarkJoined } from "../../hooks/useAutoAttendance";
 import { useState } from "react";
 import { Plus, ArrowRight, BookPlus } from "lucide-react";
 import { Link } from "react-router";
@@ -51,6 +52,7 @@ export default function StudentHome() {
   const { courses: enrolledCourses } = useEnrollment();
   const curriculumCourses = useStudentCurriculum();
   const { streak, studyDaysThisWeek, sessionsThisWeek, logSessionAttended } = useStudentActivity();
+  const markJoined = useMarkJoined();
   const badges = useStudentAchievements();
 
   const firstName = student.name.split(" ")[0];
@@ -268,6 +270,8 @@ export default function StudentHome() {
           onClose={() => {
             updateSession({ ...activeSession, status: "completed" });
             logSessionAttended();
+            // Online attendance is automatic: joining marks the student present.
+            markJoined(activeSession, student.id);
             setActiveSession(null);
           }}
         />

@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router";
 import { useState, useEffect } from "react";
 import {
   Sparkles, ThumbsUp, ThumbsDown, SendHorizonal, Search as SearchIcon,
@@ -31,7 +32,12 @@ export default function Search() {
   const { queries, addQuery, decideQuery } = useLibrarySearch(tutorId, libraryQueries);
 
   const [prompt, setPrompt] = useState("");
-  const [selectedId, setSelectedId] = useState<number | undefined>(queries[0]?.id);
+  // Opened from a recent search on Home (/tutor/search?query=12): show that one.
+  const [searchParams] = useSearchParams();
+  const linkedId = Number(searchParams.get("query")) || undefined;
+  const [selectedId, setSelectedId] = useState<number | undefined>(
+    queries.some((q) => q.id === linkedId) ? linkedId : queries[0]?.id
+  );
   const [filter, setFilter] = useState<Filter>("all");
   const [rejecting, setRejecting] = useState(false);
   const [rejectNote, setRejectNote] = useState("");

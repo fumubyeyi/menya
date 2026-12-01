@@ -48,7 +48,10 @@ interface Props {
 const IN_PERSON_DURATION = 120;
 
 function toISODate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  // The local calendar date, not toISOString()'s UTC one: in the evening in
+  // the Americas, UTC is already tomorrow, which dropped today's sessions.
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function parseISODate(iso: string): Date {

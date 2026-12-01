@@ -41,8 +41,12 @@ function defaultRecurringSlots(): RecurringSlot[] {
     GRADE_GROUPS.map((grades) => ({ id: `${day}-${grades.join(",")}`, day, time: RECURRING_DEFAULT_TIME, grades, tutorIds: [] }))
   );
   const demo = demoSlotForToday();
-  // Today might already be Monday/Wednesday — don't add a duplicate id.
-  return template.some((s) => s.id === demo.id) ? template : [...template, demo];
+  // Today might already be Monday/Wednesday: then the template already has
+  // this slot (with no tutor), so assign the demo tutor to it rather than
+  // dropping the demo, which left the tutor with no in-person slot on those days.
+  return template.some((s) => s.id === demo.id)
+    ? template.map((s) => (s.id === demo.id ? { ...s, tutorIds: demo.tutorIds } : s))
+    : [...template, demo];
 }
 
 function readRecurringSlots(): RecurringSlot[] {

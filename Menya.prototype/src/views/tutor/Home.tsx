@@ -1,16 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { AlertTriangle, CalendarClock, CalendarPlus, ClipboardCheck, Clock, HelpCircle, Plus, ChevronRight, Sparkles, Pencil } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarPlus, ClipboardCheck, HelpCircle, Plus, ChevronRight, Sparkles, Pencil } from "lucide-react";
 import ZoomModal from "../../components/ZoomModal";
 import type { Session } from "../../types";
 import Avatar from "../../components/Avatar";
-import ProgressRing from "../../components/ProgressRing";
 import CourseTag from "../../components/CourseTag";
 import SessionStatusPill from "../../components/SessionStatusPill";
 import ScheduleModal from "../../components/ScheduleModal";
 import EditDayPreferenceModal from "../../components/EditDayPreferenceModal";
 import TutorCancelSessionDialog from "../../components/tutor/CancelSessionDialog";
-import { PageHeaderSubtitle } from "../../context/PageHeaderContext";
+import EditSessionDialog from "../../components/tutor/EditSessionDialog";
 import { useSessions } from "../../context/SessionsContext";
 import { useHelpRequests } from "../../context/HelpRequestsContext";
 import { useAuth } from "../../context/AuthContext";
@@ -46,7 +45,7 @@ export default function TutorHome() {
   const { requests: helpRequests, resolveRequest } = useHelpRequests();
   const { queries: recentQueries } = useLibrarySearch(tutorId, libraryQueries);
   const tutorSessions = sessions.filter((s) => s.tutorId === tutorId);
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = toISODate(new Date());
 
   // Real calendar date for a session row — its own `date` if scheduled with one,
   // else resolved from the "Today"/"Tomorrow" label the older mock sessions still
@@ -135,6 +134,8 @@ export default function TutorHome() {
 
   // Cancel / Decline go through a confirm dialog first.
   const [confirming, setConfirming] = useState<{ session: Session; mode: "cancel" | "decline" } | null>(null);
+  // Upcoming session being edited (date, time, length).
+  const [editing, setEditing] = useState<Session | null>(null);
 
   const scheduleCheckIn = (studentName: string, requestId?: number) => {
     setCheckInStudent(studentName);
@@ -142,16 +143,29 @@ export default function TutorHome() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-screen-xl mx-auto">
-      <PageHeaderSubtitle>
-        {waitingCount > 0
-          ? <span className="font-semibold text-foreground">{waitingCount} {waitingCount === 1 ? "student is" : "students are"} waiting on you</span>
-          : "You're all caught up"}
-      </PageHeaderSubtitle>
+    // Same layout and widths as the student Home: on wide screens the page
+    // breaks out of <main>'s padding (px-6 py-5) and sets its own, with the
+    // tutor's work on the left (people waiting, this week, upcoming) and
+    // Recent Searches in a card on the right. Phones stack them.
+    <div className="p-6 lg:p-0 lg:-mx-6 lg:-my-5 lg:flex lg:min-h-[calc(100%+2.5rem)]">
+      <div className="flex-1 min-w-0 space-y-4 lg:px-12 lg:py-11">
+      {/* Greeting, with how many students are waiting on the tutor (help
+          and session requests below). On the page itself: the top bar has
+          no title or subtitle line. */}
+      <div>
+        <h2 className="font-display font-bold text-foreground text-2xl leading-tight">
+          Hi{currentTutor ? `, ${currentTutor.firstName}` : ""}
+        </h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          {waitingCount > 0
+            ? <><span className="font-semibold text-foreground">{waitingCount} {waitingCount === 1 ? "student is" : "students are"} waiting on you</span>. Start with the requests below.</>
+            : "You're all caught up."}
+        </p>
+      </div>
 
       {/* Asked for help: "I'm stuck" requests, longest-waiting first */}
       {helpRows.length > 0 && (
-        <div className="bg-card border border-border rounded-xl p-5">
+        <div className="border border-border rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <HelpCircle className="w-4 h-4 text-blue-600" />
             <h2 className="text-sm font-semibold text-foreground">Asked for help</h2>
@@ -195,7 +209,7 @@ export default function TutorHome() {
 
       {/* Session requests: a student asked for a session; Confirm or Decline */}
       {sessionRequests.length > 0 && (
-        <div className="bg-card border border-border rounded-xl p-5">
+        <div className="border border-border rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <CalendarPlus className="w-4 h-4 text-primary" />
             <h2 className="text-sm font-semibold text-foreground">Session requests</h2>
@@ -242,7 +256,7 @@ export default function TutorHome() {
 
       {/* Pending Roll Calls */}
       {pendingRollCalls.length > 0 && (
-        <div className="bg-card border border-border border-l-4 border-l-red-500 rounded-xl p-5">
+        <div className="border border-border border-l-4 border-l-red-500 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <ClipboardCheck className="w-4 h-4 text-red-600" />
             <h2 className="text-sm font-semibold text-foreground">Pending Roll Calls</h2>
@@ -261,7 +275,7 @@ export default function TutorHome() {
                   </div>
                 </div>
                 <button
-                  onClick={() => navigate(`/tutor/attendance?session=${s.id}`)}
+                  onClick={() => navigate(`/tutor/attendance/in-person?session=${s.id}`)}
                   className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
                 >
                   <ClipboardCheck className="w-3.5 h-3.5" /> Take Attendance
@@ -274,7 +288,7 @@ export default function TutorHome() {
 
       {/* Needs Attention */}
       {attentionRows.length > 0 && (
-        <div className="bg-card border border-border border-l-4 border-l-amber-500 rounded-xl p-5">
+        <div className="border border-border border-l-4 border-l-amber-500 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <AlertTriangle className="w-4 h-4 text-amber-600" />
             <h2 className="text-sm font-semibold text-foreground">Needs Attention</h2>
@@ -323,7 +337,7 @@ export default function TutorHome() {
           two recurring days, with the times. Edit sets which days they're
           willing to be assigned (EditDayPreferenceModal). One card instead of
           a separate Recurring Availability card listing the same slots. */}
-      <div className="bg-card border border-border rounded-xl p-4">
+      <div className="border border-border rounded-xl p-4">
         <div className="flex items-center justify-between gap-3 mb-3">
           <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <CalendarClock className="w-4 h-4 text-primary" /> This Week
@@ -365,10 +379,9 @@ export default function TutorHome() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Upcoming Sessions — this week, not just today */}
-        <div className="lg:col-span-2">
-          <div className="bg-card border border-border rounded-xl p-5">
+      {/* Upcoming Sessions — this week, not just today */}
+        <div>
+          <div className="border border-border rounded-xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <h2 className="text-sm font-semibold text-foreground">Upcoming Sessions</h2>
               <div className="flex items-center gap-3">
@@ -389,117 +402,129 @@ export default function TutorHome() {
             {upcomingQueue.length === 0 ? (
               <p className="text-sm text-muted-foreground py-4 text-center">No upcoming sessions.</p>
             ) : (
-              <div className="divide-y divide-border">
-                {upcomingQueue.map((s) => {
-                  const eff = effectiveDate(s);
-                  return (
-                  <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 xl:grid xl:grid-cols-[2.25rem_1fr_10.5rem_6.5rem_5.5rem] xl:gap-3 py-3 first:pt-0 last:pb-0">
-                    <Avatar name={s.student} size={9} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate">{s.student}</p>
-                      <CourseTag course={s.course} />
-                    </div>
-                    {/* Below xl the date drops under the name */}
-                    <div className="order-last basis-full pl-12 xl:order-none xl:basis-auto xl:pl-0 flex items-center gap-1.5 text-xs text-muted-foreground font-mono whitespace-nowrap">
-                      <Clock className="w-3.5 h-3.5 flex-shrink-0" />
-                      {eff ? <><span className="font-semibold text-foreground">{weekdayName(eff)}, {shortDate(eff)}</span> · {s.clock}</> : <>{s.time} · {s.clock}</>}
-                    </div>
-                    <SessionStatusPill status={s.status} />
-                    <div className="justify-self-start">
-                      {s.status === "in-progress" && s.meetingId && (
-                        <button
-                          onClick={() => setActiveSession(s)}
-                          className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
-                        >
-                          Start
-                        </button>
-                      )}
-                      {s.status !== "in-progress" && (
-                        <button
-                          data-session-action={s.id}
-                          onClick={() => setConfirming({ session: s, mode: "cancel" })}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 border border-red-300 hover:bg-red-100 transition-colors"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  );
-                })}
+              // A plain table: student, course, date, actions. Scrolls sideways
+              // on narrow phones rather than squeezing the columns.
+              <div className="-mx-5 overflow-x-auto">
+                <table className="w-full min-w-[34rem] text-sm">
+                  <thead>
+                    <tr className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wide border-y border-border bg-muted/40">
+                      <th scope="col" className="px-5 py-2 font-semibold">Name</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">Course</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">Date</th>
+                      <th scope="col" className="px-5 py-2 font-semibold text-right"><span className="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {upcomingQueue.map((s) => {
+                      const eff = effectiveDate(s);
+                      const live = s.status === "in-progress";
+                      return (
+                        <tr key={s.id}>
+                          <td className="px-5 py-3 font-medium text-foreground">{s.student}</td>
+                          <td className="px-3 py-3"><CourseTag course={s.course} /></td>
+                          <td className="px-3 py-3 text-xs font-mono text-muted-foreground whitespace-nowrap">
+                            {eff
+                              ? <><span className="font-semibold text-foreground">{weekdayName(eff)}, {shortDate(eff)}</span> · {s.clock}</>
+                              : <>{s.time} · {s.clock}</>}
+                          </td>
+                          <td className="px-5 py-3">
+                            <div className="flex items-center justify-end gap-2">
+                              {live && <SessionStatusPill status={s.status} />}
+                              {live && s.meetingId && (
+                                <button
+                                  onClick={() => setActiveSession(s)}
+                                  className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
+                                >
+                                  Start
+                                </button>
+                              )}
+                              {!live && (
+                                <button
+                                  data-session-edit={s.id}
+                                  onClick={() => setEditing(s)}
+                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground border border-border hover:bg-muted transition-colors"
+                                >
+                                  Edit
+                                </button>
+                              )}
+                              {!live && (
+                                <button
+                                  data-session-action={s.id}
+                                  onClick={() => setConfirming({ session: s, mode: "cancel" })}
+                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 border border-red-300 hover:bg-red-100 transition-colors"
+                                >
+                                  Cancel
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
         </div>
 
-        {/* Sidebar */}
-        <div className="space-y-4">
-        {/* Recent Searches — the tutor's own AI-assisted curriculum searches,
-            one click closer than digging through Curriculum Search directly. */}
-        {recentQueries.length > 0 && (
-          <div className="bg-card border border-border rounded-xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" /> Recent Searches
-              </h2>
-              <button
-                onClick={() => navigate("/tutor/search")}
-                className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
-              >
-                Search <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="space-y-1">
-              {recentQueries.slice(0, 3).map((q) => (
-                <button
-                  key={q.id}
-                  onClick={() => navigate("/tutor/search")}
-                  className="w-full flex items-start gap-2 text-left p-2 -mx-2 rounded-lg hover:bg-muted/40 transition-colors"
-                >
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold flex-shrink-0 mt-0.5 ${matchStrengthMeta[q.result.matchStrength].cls}`}>
-                    {matchStrengthMeta[q.result.matchStrength].label}
-                  </span>
-                  <span className="text-xs text-foreground line-clamp-2 flex-1">{q.promptText}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* My Students */}
-        <div className="bg-card border border-border rounded-xl p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-foreground">My Students</h2>
-            <button
-              onClick={() => navigate("/tutor/students")}
-              className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
-            >
-              View all <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="space-y-3">
-            {tutorStudents.map((s) => {
-              const meta = statusMeta[s.status];
-              return (
-                <div
-                  key={s.id}
-                  onClick={() => navigate(`/tutor/students#student-${s.id}`)}
-                  className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/40 cursor-pointer transition-colors"
-                >
-                  <ProgressRing value={s.progress} size={40} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
-                    <p className="text-[11px] text-muted-foreground">Grade {s.grade} · {s.sessions} sessions</p>
-                  </div>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${meta.cls}`}>{meta.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        </div>
       </div>
 
+      {/* Right column: Recent Searches, the tutor's own curriculum searches,
+          one click from reopening any of them. Same width and spacing as
+          the student Home's side cards. */}
+      <aside className="mt-4 lg:mt-0 lg:w-80 xl:w-96 flex-shrink-0 space-y-4 lg:py-11 lg:pr-8">
+        <div className="bg-card border border-border rounded-xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" /> Recent searches
+            </h2>
+            <button
+              onClick={() => navigate("/tutor/search")}
+              className="flex items-center gap-1 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" /> New search
+            </button>
+          </div>
+          {recentQueries.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Search the curriculum for a topic or a question a student is stuck on. Your searches will show up here.
+            </p>
+          ) : (
+            <>
+              <div className="space-y-1">
+                {recentQueries.slice(0, 5).map((q) => (
+                  <button
+                    key={q.id}
+                    onClick={() => navigate(`/tutor/search?query=${q.id}`)}
+                    className="w-full flex items-start gap-2 text-left p-2 -mx-2 rounded-lg hover:bg-muted/40 transition-colors"
+                  >
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold flex-shrink-0 mt-0.5 ${matchStrengthMeta[q.result.matchStrength].cls}`}>
+                      {matchStrengthMeta[q.result.matchStrength].label}
+                    </span>
+                    <span className="text-xs text-foreground line-clamp-2 flex-1">{q.promptText}</span>
+                  </button>
+                ))}
+              </div>
+              {recentQueries.length > 5 && (
+                <button
+                  onClick={() => navigate("/tutor/search")}
+                  className="mt-3 flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
+                >
+                  All searches ({recentQueries.length}) <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </aside>
+
+      <EditSessionDialog
+        session={editing}
+        date={editing ? effectiveDate(editing) : ""}
+        onOpenChange={(open) => { if (!open) setEditing(null); }}
+        onSave={updateSession}
+      />
       <TutorCancelSessionDialog
         session={confirming?.session ?? null}
         mode={confirming?.mode ?? "cancel"}

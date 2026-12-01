@@ -1,3 +1,4 @@
+import { useMarkJoined } from "../../hooks/useAutoAttendance";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { Plus, CalendarClock, CalendarPlus, Video, MapPin, XCircle } from "lucide-react";
@@ -39,6 +40,7 @@ export default function StudentSchedule() {
   const student = useCurrentStudent();
   const { sessions, updateSession, removeSession } = useSessions();
   const { logSessionAttended } = useStudentActivity();
+  const markJoined = useMarkJoined();
   const { recurringSlots } = useRecurringSlots();
   const curriculum = useStudentCurriculum();
   const location = useLocation();
@@ -98,25 +100,22 @@ export default function StudentSchedule() {
     .flatMap((day) => recurringSlots.filter((s) => s.day === day && s.grades.includes(student.grade)))
     .sort((a, b) => WEEKDAYS.indexOf(a.day) - WEEKDAYS.indexOf(b.day) || a.time.localeCompare(b.time));
 
-  // The next in-person session from now: the fewest days away, and later
-  // today only if its time hasn't passed. WEEKDAYS starts on Monday.
-  const nextSlot = (() => {
-    const now = new Date();
-    const today = (now.getDay() + 6) % 7;
-    const nowHHMM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    let best: { id: string; days: number; time: string } | null = null;
-    for (const slot of myGradeSlots) {
-      let days = (WEEKDAYS.indexOf(slot.day) - today + 7) % 7;
-      if (days === 0 && slot.time <= nowHHMM) days = 7;
-      if (!best || days < best.days || (days === best.days && slot.time < best.time)) best = { id: slot.id, days, time: slot.time };
-    }
-    if (!best) return null;
-    // When it is: "Today", "Tomorrow", or the date ("Dec 8").
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + best.days);
-    const when = best.days === 0 ? "Today" : best.days === 1 ? "Tomorrow"
-      : date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    return { id: best.id, when };
-  })();
+  // Each slot's next occurrence from now: days away (later today only if
+  // its time hasn't passed) and that date. WEEKDAYS starts on Monday.
+  const now = new Date();
+  const nowHHMM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const occurrence = (slot: (typeof myGradeSlots)[number]) => {
+    let days = (WEEKDAYS.indexOf(slot.day) - (now.getDay() + 6) % 7 + 7) % 7;
+    if (days === 0 && slot.time <= nowHHMM) days = 7;
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+    const when = days === 0 ? "Today" : days === 1 ? "Tomorrow"
+      : date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    return { days, when };
+  };
+  // The next in-person session: the fewest days away, then the earliest time.
+  const nextSlot = myGradeSlots
+    .map((slot) => ({ id: slot.id, time: slot.time, ...occurrence(slot) }))
+    .sort((x, y) => x.days - y.days || x.time.localeCompare(y.time))[0] ?? null;
   const nextSlotId = nextSlot?.id ?? null;
 
   // Calendar files
@@ -156,41 +155,46 @@ export default function StudentSchedule() {
             Program plans under Program > Schedule, narrowed to this student's
             grade band. Kept small: it rarely changes. */}
         {myGradeSlots.length > 0 && (
-          // A compact outlined card: title, session tiles and Add to calendar
-          // on one row (wrapping on narrow screens), then where.
-          <div className="w-fit max-w-full border border-border rounded-xl px-4 py-3 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p className="flex items-center gap-2 text-sm font-semibold text-foreground whitespace-nowrap">
+          // Laid out like the tutor's This Week card: a title row with Add
+          // to calendar, then one tile per weekly session (day and tutors on
+          // the left, its next date and time on the right). The next one is
+          // tinted and says so.
+          <div className="border border-border rounded-xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <CalendarClock className="w-4 h-4 text-primary flex-shrink-0" /> In person, every week
-              </p>
-            {/* One small tile per session, inline with the title; the next one
-                is tinted and says so. */}
-            <ul className="flex flex-wrap gap-2">
-              {myGradeSlots.map((slot) => {
-                const isNext = slot.id === nextSlotId;
-                const tutors = slot.tutorIds.map((id) => tutorNameById(id).split(" ")[0]).join(", ");
-                return (
-                  <li
-                    key={slot.id}
-                    className={`flex items-baseline gap-1.5 px-3 py-1.5 rounded-lg border whitespace-nowrap ${isNext ? "border-primary bg-primary/10" : "border-border"}`}
-                    title={tutors ? `With ${tutors}` : undefined}
-                  >
-                    <span className={`text-[11px] font-bold uppercase tracking-wide ${isNext ? "text-primary" : "text-muted-foreground"}`}>
-                      {slot.day}
-                    </span>
-                    <span className="text-sm font-semibold text-foreground">{formatTime12h(slot.time)}</span>
-                    {isNext && nextSlot && <span className="text-[11px] font-bold uppercase tracking-wide text-primary">· Next, {nextSlot.when}</span>}
-                  </li>
-                );
-              })}
-            </ul>
+              </h2>
               <button type="button" onClick={addWeeklyToCalendar}
                 className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline whitespace-nowrap">
                 <CalendarPlus className="w-3.5 h-3.5" /> Add to calendar
               </button>
             </div>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {myGradeSlots.map((slot) => {
+                const isNext = slot.id === nextSlotId;
+                const { when } = occurrence(slot);
+                const tutors = slot.tutorIds.map((id) => tutorNameById(id).split(" ")[0]).join(", ");
+                return (
+                  <li
+                    key={slot.id}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${isNext ? "border-primary/30 bg-primary/5" : "border-border"}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        {slot.day}
+                        {isNext && <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-primary">Next</span>}
+                      </p>
+                      {tutors && <p className="text-[11px] text-muted-foreground truncate">With {tutors}</p>}
+                    </div>
+                    <p className="text-[11px] font-mono text-muted-foreground flex-shrink-0 text-right">
+                      <span className={isNext ? "font-semibold text-foreground" : ""}>{when}</span> · {formatTime12h(slot.time)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
             {IN_PERSON_LOCATION && (
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <MapPin className="w-3.5 h-3.5" /> {IN_PERSON_LOCATION}
               </p>
             )}
@@ -372,6 +376,8 @@ export default function StudentSchedule() {
           onClose={() => {
             updateSession({ ...activeSession, status: "completed" });
             logSessionAttended();
+            // Online attendance is automatic: joining marks the student present.
+            markJoined(activeSession, student.id);
             setActiveSession(null);
           }}
         />
