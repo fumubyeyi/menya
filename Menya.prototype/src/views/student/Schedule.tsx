@@ -150,22 +150,15 @@ export default function StudentSchedule() {
             Program plans under Program > Schedule, narrowed to this student's
             grade band. Kept small: it rarely changes. */}
         {myGradeSlots.length > 0 && (
-          // A compact outlined card, only as wide as its tiles: title and
-          // Add to calendar on the first row, tiles on the second, then where.
+          // A compact outlined card: title, session tiles and Add to calendar
+          // on one row (wrapping on narrow screens), then where.
           <div className="w-fit max-w-full border border-border rounded-xl px-4 py-3 space-y-2.5">
-            {/* Title and Add to calendar each stay on one line; on narrow
-                phones the link drops below the title */}
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <p className="flex items-center gap-2 text-sm font-semibold text-foreground whitespace-nowrap">
                 <CalendarClock className="w-4 h-4 text-primary flex-shrink-0" /> In person, every week
               </p>
-              <button type="button" onClick={addWeeklyToCalendar}
-                className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline whitespace-nowrap">
-                <CalendarPlus className="w-3.5 h-3.5" /> Add to calendar
-              </button>
-            </div>
-            {/* One small tile per session, all the same size; the next one is
-                tinted and says so on its day line. */}
+            {/* One small tile per session, inline with the title; the next one
+                is tinted and says so. */}
             <ul className="flex flex-wrap gap-2">
               {myGradeSlots.map((slot) => {
                 const isNext = slot.id === nextSlotId;
@@ -173,17 +166,23 @@ export default function StudentSchedule() {
                 return (
                   <li
                     key={slot.id}
-                    className={`px-3 py-1.5 rounded-lg border text-center ${isNext ? "border-primary bg-primary/10" : "border-border"}`}
+                    className={`flex items-baseline gap-1.5 px-3 py-1.5 rounded-lg border whitespace-nowrap ${isNext ? "border-primary bg-primary/10" : "border-border"}`}
                     title={tutors ? `With ${tutors}` : undefined}
                   >
-                    <p className={`text-[11px] font-bold uppercase tracking-wide ${isNext ? "text-primary" : "text-muted-foreground"}`}>
-                      {slot.day}{isNext && " · Next"}
-                    </p>
-                    <p className="text-sm font-semibold text-foreground whitespace-nowrap">{formatTime12h(slot.time)}</p>
+                    <span className={`text-[11px] font-bold uppercase tracking-wide ${isNext ? "text-primary" : "text-muted-foreground"}`}>
+                      {slot.day}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">{formatTime12h(slot.time)}</span>
+                    {isNext && <span className="text-[11px] font-bold uppercase tracking-wide text-primary">· Next</span>}
                   </li>
                 );
               })}
             </ul>
+              <button type="button" onClick={addWeeklyToCalendar}
+                className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline whitespace-nowrap">
+                <CalendarPlus className="w-3.5 h-3.5" /> Add to calendar
+              </button>
+            </div>
             {IN_PERSON_LOCATION && (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <MapPin className="w-3.5 h-3.5" /> {IN_PERSON_LOCATION}

@@ -126,6 +126,23 @@ function LockedBadge({ a, size, pct }: { a: Achievement; size: number; pct: numb
   );
 }
 
+// Goals shelf: each badge sits on an outlined card; how to earn it shows
+// only on hover (or keyboard focus), as a small bubble above the card.
+const CARD =
+  "group relative flex flex-col items-center text-center gap-1.5 rounded-xl border-[1.5px] border-muted-foreground/35 bg-transparent px-2 pt-4 pb-3 " +
+  "transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+
+function HoverHint({ children }: { children: React.ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-max max-w-[180px] -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs leading-snug text-popover-foreground shadow-md opacity-0 translate-y-1 transition-all group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0"
+    >
+      {children}
+    </span>
+  );
+}
+
 export default function AchievementShelf({ data, variant }: { data: Achievements; variant: "icons" | "full" }) {
   const { earned, locked, input, next, fresh } = data;
   const compact = variant === "icons";
@@ -145,12 +162,18 @@ export default function AchievementShelf({ data, variant }: { data: Achievements
   const earnedItems = earned.map((a) => {
     const isNew = fresh.has(a.id);
     return (
-      <li key={`earned-${a.id}`} className={`flex flex-col items-center text-center gap-1.5 ${compact ? "w-[72px]" : ""}`}>
+      <li
+        key={`earned-${a.id}`}
+        tabIndex={0}
+        aria-label={`${a.label}, earned. ${achievementHint(a, input)}.`}
+        className={CARD}
+      >
         <EarnedBadge a={a} size={size} isNew={isNew} />
-        <span className={`${compact ? "text-[11px]" : "text-sm"} font-semibold text-foreground leading-tight`}>{a.label}</span>
+        <span className="text-sm font-semibold text-foreground leading-tight">{a.label}</span>
         {isNew && (
           <span className="badge-new-tag text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-amber text-warning-foreground">New!</span>
         )}
+        <HoverHint>{achievementHint(a, input)} · Earned!</HoverHint>
       </li>
     );
   });
@@ -209,14 +232,15 @@ export default function AchievementShelf({ data, variant }: { data: Achievements
         return (
           <li
             key={`locked-${a.id}`}
-            className="flex flex-col items-center text-center gap-1.5"
+            tabIndex={0}
+            className={CARD}
             aria-label={`${isNext ? a.label : "Mystery badge"}, locked. ${hint}. ${current} of ${target}.`}
           >
             <LockedBadge a={a} size={size} pct={pct} />
             <span className={`text-sm font-semibold leading-tight ${isNext ? "text-foreground" : "text-muted-foreground"}`}>
               {isNext ? a.label : "Mystery badge"}
             </span>
-            <span className="text-xs text-muted-foreground leading-tight">{hint} · <span className="font-mono">{current}/{target}</span></span>
+            <HoverHint>{hint} · <span className="font-mono">{current}/{target}</span></HoverHint>
           </li>
         );
       })}
