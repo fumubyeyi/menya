@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { AlertTriangle, CalendarClock, CalendarPlus, ClipboardCheck, HelpCircle, Plus, ChevronRight, Sparkles, Pencil } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarPlus, ClipboardCheck, HelpCircle, Plus, ChevronRight, Pencil, BookOpen, BotMessageSquare, SendHorizonal } from "lucide-react";
 import ZoomModal from "../../components/ZoomModal";
 import type { Session } from "../../types";
 import Avatar from "../../components/Avatar";
@@ -16,11 +16,13 @@ import { useAuth } from "../../context/AuthContext";
 import { useTutors } from "../../context/TutorsContext";
 import { useAttendance } from "../../context/AttendanceContext";
 import { useRecurringSlots } from "../../context/RecurringSlotsContext";
-import { useLibrarySearch } from "../../hooks/useLibrarySearch";
+import SessionTopicLinks from "../../components/tutor/SessionTopicLinks";
+import { useSessionTopics } from "../../hooks/useSessionTopics";
+import { rosterNameInPrompt, STARTERS } from "../../components/tutor/LibraryChat";
 import {
-  getTutorStudents, CURRENT_TUTOR_ID, getTutorById, libraryQueries,
+  getTutorStudents, CURRENT_TUTOR_ID, getTutorById,
 } from "../../data";
-import { statusMeta, formatTime12h, gradesSummary, attendanceForSession, matchStrengthMeta, weekdayName, shortDate, PREFERENCE_DAYS } from "../../lib/constants";
+import { statusMeta, formatTime12h, gradesSummary, attendanceForSession, weekdayName, shortDate, PREFERENCE_DAYS } from "../../lib/constants";
 import { mondayOf, toISODate } from "../program/Schedule";
 import { WEEKDAYS } from "../program/RecurringSlotModal";
 import { bySessionStart } from "../../lib/sessionOrder";
@@ -43,7 +45,9 @@ export default function TutorHome() {
   const { attendanceSessions } = useAttendance();
   const { recurringSlots } = useRecurringSlots();
   const { requests: helpRequests, resolveRequest } = useHelpRequests();
-  const { queries: recentQueries } = useLibrarySearch(tutorId, libraryQueries);
+  // Library topics put into each session from Curriculum.
+  const topicsFor = useSessionTopics(tutorId);
+  const [ask, setAsk] = useState("");
   const tutorSessions = sessions.filter((s) => s.tutorId === tutorId);
   const todayISO = toISODate(new Date());
 
@@ -80,6 +84,8 @@ export default function TutorHome() {
       return eff === "" || eff >= todayISO;
     })
     .slice(0, 6);
+  const nextSession = upcomingQueue[0];
+  const askFlag = rosterNameInPrompt(ask, getTutorStudents(tutorId).map((st) => st.name));
 
   const mySlots = PREFERENCE_DAYS
     .flatMap((day) => recurringSlots.filter((s) => s.day === day && s.tutorIds.includes(tutorId)))
@@ -420,7 +426,10 @@ export default function TutorHome() {
                       const live = s.status === "in-progress";
                       return (
                         <tr key={s.id}>
-                          <td className="px-5 py-3 font-medium text-foreground">{s.student}</td>
+                          <td className="px-5 py-3">
+                            <p className="font-medium text-foreground">{s.student}</p>
+                            <SessionTopicLinks topics={topicsFor(s.id)} className="mt-0.5" />
+                          </td>
                           <td className="px-3 py-3"><CourseTag course={s.course} /></td>
                           <td className="px-3 py-3 text-xs font-mono text-muted-foreground whitespace-nowrap">
                             {eff
@@ -470,52 +479,77 @@ export default function TutorHome() {
 
       </div>
 
-      {/* Right column: Recent Searches, the tutor's own curriculum searches,
-          one click from reopening any of them. Same width and spacing as
-          the student Home's side cards. */}
+      {/* Right column: Library. What's planned for the next session (the
+          topics put into it from Curriculum), and a quick way to ask the
+          library. Same width and spacing as the student Home's side cards. */}
       <aside className="mt-4 lg:mt-0 lg:w-80 xl:w-96 flex-shrink-0 space-y-4 lg:py-11 lg:pr-8">
-        <div className="bg-card border border-border rounded-xl p-5">
-          <div className="flex items-center justify-between mb-4">
+        <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" /> Recent searches
+              <BookOpen className="w-4 h-4 text-primary" /> Library
             </h2>
-            <button
-              onClick={() => navigate("/tutor/search")}
-              className="flex items-center gap-1 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" /> New search
+            <button onClick={() => navigate("/tutor/search")}
+              className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline">
+              Open <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
-          {recentQueries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Search the curriculum for a topic or a question a student is stuck on. Your searches will show up here.
-            </p>
-          ) : (
-            <>
-              <div className="space-y-1">
-                {recentQueries.slice(0, 5).map((q) => (
+
+          {/* Next session and its topics */}
+          {nextSession && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Next session</p>
+              <p className="text-sm font-medium text-foreground">{nextSession.student}</p>
+              <p className="text-xs text-muted-foreground">
+                {nextSession.course} · {effectiveDate(nextSession) ? `${weekdayName(effectiveDate(nextSession))}, ${shortDate(effectiveDate(nextSession))}` : nextSession.time} · {nextSession.clock}
+              </p>
+              {topicsFor(nextSession.id).length > 0 ? (
+                <SessionTopicLinks topics={topicsFor(nextSession.id)} className="flex-col pt-1" />
+              ) : (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <p className="text-xs text-muted-foreground">No topic planned yet.</p>
                   <button
-                    key={q.id}
-                    onClick={() => navigate(`/tutor/search?query=${q.id}`)}
-                    className="w-full flex items-start gap-2 text-left p-2 -mx-2 rounded-lg hover:bg-muted/40 transition-colors"
-                  >
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold flex-shrink-0 mt-0.5 ${matchStrengthMeta[q.result.matchStrength].cls}`}>
-                      {matchStrengthMeta[q.result.matchStrength].label}
-                    </span>
-                    <span className="text-xs text-foreground line-clamp-2 flex-1">{q.promptText}</span>
+                    onClick={() => navigate(nextSession.course && nextSession.course !== "All Courses"
+                      ? `/tutor/search?course=${encodeURIComponent(nextSession.course)}` : "/tutor/search")}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground border border-border hover:bg-muted transition-colors">
+                    Find a topic
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Ask the library: opens Curriculum with the question asked */}
+          <div className="space-y-2 pt-4 border-t border-border">
+            <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <BotMessageSquare className="w-4 h-4 text-fuchsia-500 dark:text-fuchsia-400" /> Ask the library
+            </p>
+            <form className="flex items-center gap-2"
+              onSubmit={(e) => { e.preventDefault(); if (ask.trim() && !askFlag) navigate(`/tutor/search?ask=${encodeURIComponent(ask.trim())}`); }}>
+              <label htmlFor="home-ask" className="sr-only">Ask the library</label>
+              <input id="home-ask" value={ask} onChange={(e) => setAsk(e.target.value)} autoComplete="off"
+                placeholder="e.g. grade 7, negative exponents"
+                className="flex-1 min-w-0 px-3 py-2 bg-background border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25" />
+              <button type="submit" disabled={!ask.trim() || !!askFlag} aria-label="Ask"
+                className="p-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed transition-colors">
+                <SendHorizonal className="w-4 h-4" />
+              </button>
+            </form>
+            {askFlag ? (
+              <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                That looks like a student's name ("{askFlag}"). Describe the grade and topic instead.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-1">
+                {STARTERS.slice(0, 2).map((q) => (
+                  <button key={q} onClick={() => navigate(`/tutor/search?ask=${encodeURIComponent(q)}`)}
+                    className="text-left text-xs text-muted-foreground hover:text-foreground hover:underline">
+                    "{q}"
                   </button>
                 ))}
               </div>
-              {recentQueries.length > 5 && (
-                <button
-                  onClick={() => navigate("/tutor/search")}
-                  className="mt-3 flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
-                >
-                  All searches ({recentQueries.length}) <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </>
-          )}
+            )}
+          </div>
         </div>
       </aside>
 

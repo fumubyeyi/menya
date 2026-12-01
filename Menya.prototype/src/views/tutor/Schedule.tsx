@@ -10,6 +10,8 @@ import TutorCancelSessionDialog from "../../components/tutor/CancelSessionDialog
 import EditSessionDialog from "../../components/tutor/EditSessionDialog";
 import StudentDialog, { DialogActions } from "../../components/student/StudentDialog";
 import SessionArtifacts from "../../components/SessionArtifacts";
+import SessionTopicLinks from "../../components/tutor/SessionTopicLinks";
+import { useSessionTopics } from "../../hooks/useSessionTopics";
 import { useSessions } from "../../context/SessionsContext";
 import { useAuth } from "../../context/AuthContext";
 import { useTutors } from "../../context/TutorsContext";
@@ -122,6 +124,8 @@ export default function TutorSchedule() {
   const { students } = useStudents();
   const { attendanceSessions } = useAttendance();
   const { recurringSlots, skipOccurrence, isOccurrenceSkipped } = useRecurringSlots();
+  // Library topics put into each session from Curriculum.
+  const topicsFor = useSessionTopics(tutorId);
   const tutorSessions = sessions.filter((s) => s.tutorId === tutorId);
   const [mode, setMode] = useState<Mode>("in-person");
   const [modal, setModal] = useState(false);
@@ -304,7 +308,10 @@ export default function TutorSchedule() {
                   const live = s.status === "in-progress";
                   return (
                     <tr key={s.id} className={bodyRow}>
-                      <td className="pl-5 pr-3 py-2 font-medium text-foreground">{s.location === "in-person" ? groupLabel(s) : s.student}</td>
+                      <td className="pl-5 pr-3 py-2">
+                        <p className="font-medium text-foreground">{s.location === "in-person" ? groupLabel(s) : s.student}</p>
+                        <SessionTopicLinks topics={topicsFor(s.id)} className="mt-0.5" />
+                      </td>
                       <td className="px-3 py-2"><CourseTag course={s.course} /></td>
                       <td className="px-3 py-2 text-xs font-mono text-muted-foreground whitespace-nowrap">
                         <span className="font-semibold text-foreground">{fmtDay(row.date)}</span> · {s.clock}

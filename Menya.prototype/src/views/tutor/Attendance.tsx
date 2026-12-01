@@ -8,6 +8,8 @@ import { useStudents } from "../../context/StudentsContext";
 import { useTutors } from "../../context/TutorsContext";
 import { useAttendance } from "../../context/AttendanceContext";
 import { useRecurringSlots } from "../../context/RecurringSlotsContext";
+import SessionTopicLinks from "../../components/tutor/SessionTopicLinks";
+import { useSessionTopics, type SessionTopic } from "../../hooks/useSessionTopics";
 import { attendanceRate, getTutorById, CURRENT_TUTOR_ID } from "../../data";
 import {
   parseGroupLabel, gradesSummary, attendanceForSession, rosterForSession, sessionGroupLabel, sameGrades,
@@ -64,9 +66,11 @@ interface SessionRowProps {
   // Online sessions only: whether the session has ended. Online attendance is
   // automatic (see useAutoAttendance), so these rows are for review.
   online?: { ended: boolean };
+  // Library topics put into this session from Curriculum.
+  topics?: SessionTopic[];
 }
 
-function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, onDraftChange, onSave, defaultExpanded, online }: SessionRowProps) {
+function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, onDraftChange, onSave, defaultExpanded, online, topics = [] }: SessionRowProps) {
   const [expanded, setExpanded] = useState(defaultExpanded ?? false);
   // Online, no record: still running, or ended without the student joining.
   const inProgress = !!online && !existing && !online.ended;
@@ -120,6 +124,7 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
         {/* On phones Course and Date fold under the name */}
         <td className="pl-5 pr-3 py-2">
           <p className="font-medium text-foreground">{sessionGroupLabel(session)}</p>
+          <SessionTopicLinks topics={topics} className="mt-0.5" />
           <p className="sm:hidden text-[11px] text-muted-foreground font-mono mt-0.5">
             {session.course} · {dayISO ? fmtDay(dayISO) : session.time} · {session.clock}
           </p>
@@ -227,6 +232,7 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
 export default function TutorAttendance() {
   const { user } = useAuth();
   const tutorId = user?.tutorId ?? CURRENT_TUTOR_ID;
+  const topicsFor = useSessionTopics(tutorId);
   const { sessions, addSession } = useSessions();
   const { students } = useStudents();
   const { tutors } = useTutors();
@@ -342,6 +348,7 @@ export default function TutorAttendance() {
       onSave={(entries) => saveForSession(session, entries)}
       defaultExpanded={session.id === focusId || (day === todayISO && session.clock === pendingExpandClock)}
       online={session.location === "in-person" ? undefined : { ended: ended(session, day) }}
+      topics={topicsFor(session.id)}
     />
   );
 

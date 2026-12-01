@@ -133,7 +133,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
     "/tutor/students":     "My Students",
     "/tutor/schedule":     "Schedule",
     "/tutor/attendance":   "Attendance",
-    "/tutor/search":       "Curriculum Library Search",
+    "/tutor/search":       "Curriculum",
     "/student/home":       "Home",
     "/student/learning":   "My Courses",
     "/student/schedule":   "My Schedule",

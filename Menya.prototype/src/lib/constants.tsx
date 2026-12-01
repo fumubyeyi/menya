@@ -155,11 +155,11 @@ const SEARCH_STOPWORDS = new Set([
   "grade", "student", "help", "session", "class", "next", "some", "just",
 ]);
 
-function searchTokens(text: string): string[] {
+export function searchTokens(text: string): string[] {
   return text.toLowerCase().match(/[a-z0-9]+/g)?.filter((w) => w.length > 2 && !SEARCH_STOPWORDS.has(w)) ?? [];
 }
 
-function scoreAgainst(tokens: string[], text: string): number {
+export function scoreAgainst(tokens: string[], text: string): number {
   const lower = text.toLowerCase();
   return tokens.reduce((sum, t) => sum + (lower.includes(t) ? 1 : 0), 0);
 }
@@ -167,7 +167,7 @@ function scoreAgainst(tokens: string[], text: string): number {
 // Placeholder practice questions built straight from the tutor's own prompt —
 // stands in for the doc's "LLM drafts new practice questions" step when nothing
 // close enough exists in the library yet (weak/no match).
-function draftPracticeItems(topic: string): PracticeItem[] {
+export function draftPracticeItems(topic: string): PracticeItem[] {
   const t = topic.trim() || "this topic";
   const answer = "Model answer: no vetted content exists in the library yet — tutor to work through this live with the student.";
   return [
