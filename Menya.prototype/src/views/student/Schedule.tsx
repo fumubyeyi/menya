@@ -100,7 +100,7 @@ export default function StudentSchedule() {
 
   // The next in-person session from now: the fewest days away, and later
   // today only if its time hasn't passed. WEEKDAYS starts on Monday.
-  const nextSlotId = (() => {
+  const nextSlot = (() => {
     const now = new Date();
     const today = (now.getDay() + 6) % 7;
     const nowHHMM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -110,8 +110,14 @@ export default function StudentSchedule() {
       if (days === 0 && slot.time <= nowHHMM) days = 7;
       if (!best || days < best.days || (days === best.days && slot.time < best.time)) best = { id: slot.id, days, time: slot.time };
     }
-    return best?.id ?? null;
+    if (!best) return null;
+    // When it is: "Today", "Tomorrow", or the date ("Dec 8").
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + best.days);
+    const when = best.days === 0 ? "Today" : best.days === 1 ? "Tomorrow"
+      : date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return { id: best.id, when };
   })();
+  const nextSlotId = nextSlot?.id ?? null;
 
   // Calendar files
   const addWeeklyToCalendar = () =>
@@ -141,9 +147,9 @@ export default function StudentSchedule() {
   };
 
   return (
-    // On wide screens the page breaks out of <main>'s padding (px-6 py-5) so
-    // Past sessions can be a full-height panel on the right edge, like the
-    // nav sidebar on the left. Phones keep the normal stacked page.
+    // On wide screens the page breaks out of <main>'s padding (px-6 py-5) and
+    // sets its own, with Past sessions as a card on the right, lined up with
+    // the cards on Home. Phones keep the normal stacked page.
     <div className="p-6 lg:p-0 lg:-mx-6 lg:-my-5 lg:flex lg:min-h-[calc(100%+2.5rem)]">
       <div className="flex-1 min-w-0 space-y-8 lg:px-12 lg:py-11">
         {/* Weekly in-person times — read-only view of the same Recurring Slots
@@ -173,7 +179,7 @@ export default function StudentSchedule() {
                       {slot.day}
                     </span>
                     <span className="text-sm font-semibold text-foreground">{formatTime12h(slot.time)}</span>
-                    {isNext && <span className="text-[11px] font-bold uppercase tracking-wide text-primary">· Next</span>}
+                    {isNext && nextSlot && <span className="text-[11px] font-bold uppercase tracking-wide text-primary">· Next, {nextSlot.when}</span>}
                   </li>
                 );
               })}
@@ -311,8 +317,9 @@ export default function StudentSchedule() {
         </section>
       </div>
 
-      {/* Past Sessions: most recent first, each with what to practice next */}
-      <section id="past-sessions" className="mt-8 lg:mt-0 lg:w-80 xl:w-96 flex-shrink-0 scroll-mt-4 lg:bg-card lg:border-l lg:border-border lg:px-6 lg:py-11">
+      {/* Past Sessions: a card on the right (like Home's side cards), most
+          recent first, each with what to practice next */}
+      <section id="past-sessions" className="mt-8 lg:mt-11 lg:mr-8 lg:mb-11 lg:self-start lg:w-80 xl:w-96 flex-shrink-0 scroll-mt-4 bg-card border border-border rounded-xl p-5">
         <h2 className="text-lg font-display font-bold text-foreground mb-3">Past sessions</h2>
         {past.length === 0 ? (
           <p className="text-sm text-muted-foreground">Your finished sessions will show up here.</p>

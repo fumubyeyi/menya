@@ -15,7 +15,7 @@ export default function StreakCard({ streak, action, children }: { streak: numbe
 
   return (
     <div
-      className="bg-card border border-border rounded-xl p-5 lg:bg-transparent lg:border-0 lg:rounded-none lg:px-0 lg:py-6 flex flex-col gap-4"
+      className="bg-card border border-border rounded-xl p-5 flex flex-col gap-4"
       style={lit ? { backgroundImage: "linear-gradient(135deg, color-mix(in srgb, var(--brand-amber) 16%, transparent), transparent 70%)" } : undefined}
     >
       <div className="flex items-center gap-4">

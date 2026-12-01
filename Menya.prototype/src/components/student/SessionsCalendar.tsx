@@ -57,7 +57,7 @@ export default function SessionsCalendar({ sessions, onJoin, onRequest }: {
   const fmt = (d: Date) => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
   return (
-    <div className="bg-card border border-border rounded-xl p-5 lg:bg-transparent lg:border-0 lg:rounded-none lg:px-0 lg:py-6">
+    <div className="bg-card border border-border rounded-xl p-5">
       <div className="flex items-center justify-between gap-2 mb-3">
         <h2 className="text-sm font-semibold text-foreground">Sessions</h2>
         <button

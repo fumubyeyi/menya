@@ -148,7 +148,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
         className={`fixed lg:relative z-30 inset-y-0 left-0 flex flex-col w-60 ${topNav ? "lg:hidden" : ""} flex-shrink-0 bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform duration-300 ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
         {/* Logo */}
-        <div className="px-5 pt-5 pb-4 border-b border-sidebar-border flex items-center justify-between">
+        <div className="px-5 py-2.5 border-b border-sidebar-border flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img src="/logo.svg" alt="" className="w-11 h-11 flex-shrink-0" />
             <div className="leading-none">
@@ -186,7 +186,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
       <PageHeaderContext.Provider value={pageHeaderSlots}>
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Page header */}
-        <header className="flex items-center justify-between gap-4 px-5 lg:px-6 py-4 min-h-[81px] bg-background border-b border-border flex-shrink-0">
+        <header className="flex items-center justify-between gap-4 px-5 lg:px-6 py-2.5 min-h-[65px] bg-card flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button onClick={() => setMobileOpen(true)} className="lg:hidden text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
               <Menu className="w-5 h-5" />

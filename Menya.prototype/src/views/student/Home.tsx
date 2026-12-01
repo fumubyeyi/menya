@@ -208,12 +208,12 @@ export default function StudentHome() {
         </section>
       </div>
 
-      {/* Side panel (time and people): streak and badges, sessions, goals.
-          Separated by rules inside the panel instead of separate cards. */}
-      <aside className="mt-4 lg:mt-0 lg:w-80 xl:w-96 flex-shrink-0 space-y-4 lg:space-y-0 lg:divide-y lg:divide-border lg:bg-card lg:border-l lg:border-border lg:px-6 lg:py-5">
+      {/* Right column: two cards. Progress (streak, badges, and goals when
+          set) and Sessions (the calendar). */}
+      <aside className="mt-4 lg:mt-0 lg:w-80 xl:w-96 flex-shrink-0 space-y-4 lg:py-11 lg:pr-8">
         <StreakCard
           streak={streak}
-          // With no goals, the Goals card is hidden, so point to them here:
+          // With no goals, the Goals section is hidden, so point to them here:
           // a weekly goal is what keeps a streak going.
           action={goals.length === 0 && (
             <Link to="/student/goals" className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-primary hover:underline">
@@ -228,36 +228,35 @@ export default function StudentHome() {
             </Link>
           </div>
           <AchievementShelf data={badges} variant="icons" />
+          {/* Goals: only when the student has set some. With none, the
+              streak line links to the Goals page instead. */}
+          {goals.length > 0 && (
+            <div className="mt-4 pt-4 border-t border-border">
+              <h3 className="text-sm font-semibold text-foreground mb-3">Goals</h3>
+              <div className="space-y-3">
+                {goals.slice(0, 3).map((g) => {
+                  const { current, target, pct } = goalProgress(g, { studyDaysThisWeek, sessionsThisWeek });
+                  return (
+                    <div key={g.id}>
+                      <div className="flex justify-between mb-1">
+                        <span className="text-[11px] text-foreground">{goalLabel(g)}</span>
+                        <span className="text-[11px] font-mono text-muted-foreground">{current}/{target}</span>
+                      </div>
+                      <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div className={`h-full rounded-full transition-all ${pct >= 100 ? "bg-emerald-500" : "bg-brand-amber"}`} style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </StreakCard>
 
         {/* Sessions as a small calendar: dots on session days, the chosen
             day's sessions below, plus Request and Past sessions. */}
         <SessionsCalendar sessions={studentSessions} onJoin={setActiveSession} onRequest={() => setRequestOpen(true)} />
         <RequestSessionDialog open={requestOpen} onOpenChange={setRequestOpen} student={student} />
-
-        {/* Goals: only when the student has set some. With none, the
-            streak card links to the Goals page instead of an empty card. */}
-        {goals.length > 0 && (
-          <div className="bg-card border border-border rounded-xl p-5 lg:bg-transparent lg:border-0 lg:rounded-none lg:px-0 lg:py-6">
-            <h2 className="text-sm font-semibold text-foreground mb-3">Goals</h2>
-            <div className="space-y-3">
-              {goals.slice(0, 3).map((g) => {
-                const { current, target, pct } = goalProgress(g, { studyDaysThisWeek, sessionsThisWeek });
-                return (
-                  <div key={g.id}>
-                    <div className="flex justify-between mb-1">
-                      <span className="text-[11px] text-foreground">{goalLabel(g)}</span>
-                      <span className="text-[11px] font-mono text-muted-foreground">{current}/{target}</span>
-                    </div>
-                    <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                      <div className="h-full rounded-full transition-all bg-brand-amber" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </aside>
 
       {activeSession?.meetingId && (

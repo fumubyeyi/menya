@@ -567,7 +567,7 @@ export function goalLabel(goal: StudentGoal): string {
   if (goal.type === "study-time") {
     return `Study ${goal.minutesPerSession} min, ${goal.timesPerWeek}x/week`;
   }
-  return `Attend ${goal.targetPerWeek} session${goal.targetPerWeek === 1 ? "" : "s"}/week`;
+  return `Attend ${goal.targetPerWeek} live session${goal.targetPerWeek === 1 ? "" : "s"}/week`;
 }
 
 export function goalProgress(

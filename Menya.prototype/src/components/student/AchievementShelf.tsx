@@ -1,5 +1,6 @@
-import { useState, type CSSProperties } from "react";
-import { HelpCircle } from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Link } from "react-router";
+import { ArrowRight, HelpCircle } from "lucide-react";
 import { achievementHint, achievementTarget, achievementValue, type Achievement } from "../../lib/constants";
 import type { useStudentAchievements } from "../../hooks/useStudentAchievements";
 
@@ -126,20 +127,49 @@ function LockedBadge({ a, size, pct }: { a: Achievement; size: number; pct: numb
   );
 }
 
-// Goals shelf: each badge sits on an outlined card; how to earn it shows
-// only on hover (or keyboard focus), as a small bubble above the card.
-const CARD =
-  "group relative flex flex-col items-center text-center gap-1.5 rounded-xl border-[1.5px] border-muted-foreground/35 bg-transparent px-2 pt-4 pb-3 " +
-  "transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+// Where a locked badge is earned, so its hint can send the student there.
+const EARN_AT: Record<Achievement["metric"], { to: string; label: string }> = {
+  streak: { to: "/student/learning", label: "Practice in My Courses" },
+  sessions: { to: "/student/learning", label: "Go to My Courses" },
+  modules: { to: "/student/learning", label: "Go to My Courses" },
+  sessionsAttended: { to: "/student/schedule", label: "See My Schedule" },
+};
 
-function HoverHint({ children }: { children: React.ReactNode }) {
+// Goals shelf: each badge sits on an outlined card. How to earn it shows in
+// a small bubble above the card on hover, keyboard focus, or a tap (touch
+// screens have no hover). Locked badges' bubbles link to where it's earned.
+function BadgeCard({ open, onToggle, label, hint, link, children }: {
+  open: boolean; onToggle: () => void; label: string; hint: React.ReactNode;
+  link?: { to: string; label: string }; children: React.ReactNode;
+}) {
+  const shown = open
+    ? "opacity-100 translate-y-0 pointer-events-auto"
+    : "opacity-0 translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto " +
+      "group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto";
   return (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-max max-w-[180px] -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs leading-snug text-popover-foreground shadow-md opacity-0 translate-y-1 transition-all group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0"
-    >
-      {children}
-    </span>
+    <li className="group relative" data-badge-card>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-label={label}
+        className={`w-full h-full flex flex-col items-center text-center gap-1.5 rounded-xl border-[1.5px] bg-transparent px-2 pt-4 pb-3 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${open ? "border-primary" : "border-muted-foreground/35"}`}
+      >
+        {children}
+      </button>
+      {/* Padding (not margin) under the bubble, so the pointer can travel
+          from card to bubble without the bubble disappearing. */}
+      <div className={`absolute bottom-full left-1/2 z-10 -translate-x-1/2 pb-2 transition-all ${shown}`}>
+        <div className="w-max max-w-[200px] rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs leading-snug text-popover-foreground text-center shadow-md">
+          <p aria-hidden>{hint}</p>
+          {link && (
+            <Link to={link.to} className="mt-1 inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+              {link.label} <ArrowRight className="w-3 h-3" />
+            </Link>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -159,22 +189,32 @@ export default function AchievementShelf({ data, variant }: { data: Achievements
     })
     .sort((x, y) => y.pct - x.pct);
 
+  // Goals: which card's bubble is pinned open by a tap. Tapping elsewhere
+  // or pressing Escape closes it.
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!openId) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest?.("[data-badge-card]")) setOpenId(null);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, [openId]);
+  const toggle = (id: string) => setOpenId((cur) => (cur === id ? null : id));
+
   const earnedItems = earned.map((a) => {
     const isNew = fresh.has(a.id);
+    const hint = achievementHint(a, input);
     return (
-      <li
-        key={`earned-${a.id}`}
-        tabIndex={0}
-        aria-label={`${a.label}, earned. ${achievementHint(a, input)}.`}
-        className={CARD}
-      >
+      <BadgeCard key={`earned-${a.id}`} open={openId === a.id} onToggle={() => toggle(a.id)}
+        label={`${a.label}, earned. ${hint}.`} hint={<>{hint} · Earned!</>}>
         <EarnedBadge a={a} size={size} isNew={isNew} />
         <span className="text-sm font-semibold text-foreground leading-tight">{a.label}</span>
         {isNew && (
           <span className="badge-new-tag text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-amber text-warning-foreground">New!</span>
         )}
-        <HoverHint>{achievementHint(a, input)} · Earned!</HoverHint>
-      </li>
+      </BadgeCard>
     );
   });
 
@@ -230,18 +270,15 @@ export default function AchievementShelf({ data, variant }: { data: Achievements
         const isNext = a.id === next?.achievement.id;
         const hint = achievementHint(a, input);
         return (
-          <li
-            key={`locked-${a.id}`}
-            tabIndex={0}
-            className={CARD}
-            aria-label={`${isNext ? a.label : "Mystery badge"}, locked. ${hint}. ${current} of ${target}.`}
-          >
+          <BadgeCard key={`locked-${a.id}`} open={openId === a.id} onToggle={() => toggle(a.id)}
+            label={`${isNext ? a.label : "Mystery badge"}, locked. ${hint}. ${current} of ${target}.`}
+            hint={<>{hint} · <span className="font-mono">{current}/{target}</span></>}
+            link={EARN_AT[a.metric]}>
             <LockedBadge a={a} size={size} pct={pct} />
             <span className={`text-sm font-semibold leading-tight ${isNext ? "text-foreground" : "text-muted-foreground"}`}>
               {isNext ? a.label : "Mystery badge"}
             </span>
-            <HoverHint>{hint} · <span className="font-mono">{current}/{target}</span></HoverHint>
-          </li>
+          </BadgeCard>
         );
       })}
     </ul>
