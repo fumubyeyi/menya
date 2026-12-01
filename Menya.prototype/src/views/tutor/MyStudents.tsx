@@ -33,7 +33,7 @@ export default function MyStudents() {
   return (
     <div className="p-6 space-y-6 max-w-screen-xl mx-auto">
       <PageHeaderSubtitle>
-        <span className="font-mono">{tutorStudents.length} students assigned</span>
+        <span>{tutorStudents.length} students assigned</span>
       </PageHeaderSubtitle>
       <PageHeaderActions>
         <div className="flex items-center gap-2 px-3 py-2 bg-primary/10 rounded-lg">
@@ -63,15 +63,15 @@ export default function MyStudents() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-foreground truncate">{student.name}</h3>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono flex-shrink-0 ${meta.cls}`}>{meta.label}</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold flex-shrink-0 ${meta.cls}`}>{meta.label}</span>
                   </div>
-                  <p className="text-[11px] font-mono text-muted-foreground mt-0.5">Grade {student.grade}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">Grade {student.grade}</p>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <span className="flex items-center gap-1 text-[11px] text-brand-amber font-mono">
+                    <span className="flex items-center gap-1 text-[11px] font-semibold text-brand-amber">
                       <Flame className="w-3 h-3" />{student.streak}d streak
                     </span>
                     <span className="text-muted-foreground/40">·</span>
-                    <span className="text-[11px] font-mono text-muted-foreground">{student.sessions} sessions</span>
+                    <span className="text-[11px] text-muted-foreground">{student.sessions} sessions</span>
                   </div>
                 </div>
               </div>
@@ -81,7 +81,7 @@ export default function MyStudents() {
                 {courses.map((sub) => (
                   <div key={sub.course}>
                     <div className="flex justify-between mb-1">
-                      <span className="text-[11px] font-mono text-foreground">{sub.course}</span>
+                      <span className="text-[11px] text-foreground">{sub.course}</span>
                       <span className="text-[11px] font-mono text-muted-foreground">{sub.score}%</span>
                     </div>
                     <div className="h-1.5 bg-muted rounded-full overflow-hidden">
@@ -96,7 +96,7 @@ export default function MyStudents() {
 
               {/* Last session */}
               {lastSession && (
-                <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground bg-muted/40 rounded-lg px-3 py-2">
+                <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-muted/40 rounded-lg px-3 py-2">
                   <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>Last: {lastSession.course} · {lastSession.date}</span>
                 </div>
@@ -106,16 +106,16 @@ export default function MyStudents() {
               {needsAttention ? (
                 <button
                   onClick={() => setModalStudent({ name: student.name, needsAttention: true })}
-                  className="w-full py-2 border border-amber-300 text-amber-700 rounded-lg text-xs font-semibold hover:bg-amber-50 transition-colors"
+                  className="w-full py-2 border border-primary/40 text-primary rounded-lg text-xs font-semibold hover:bg-primary/5 transition-colors"
                 >
-                  Schedule Check-in
+                  Schedule check-in
                 </button>
               ) : (
                 <button
                   onClick={() => setModalStudent({ name: student.name, needsAttention: false })}
                   className="w-full py-2 border border-primary/40 text-primary rounded-lg text-xs font-semibold hover:bg-primary/5 transition-colors"
                 >
-                  Schedule Session
+                  Schedule session
                 </button>
               )}
             </div>

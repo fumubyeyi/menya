@@ -257,17 +257,17 @@ export default function TutorSchedule() {
               if (row.kind === "projected") {
                 const isThisWeek = row.date <= thisWeekEndISO;
                 return (
-                  <div key={`${row.slot.id}-${row.date}`} className="grid grid-cols-[2.25rem_1fr_10.5rem_3.5rem_6.5rem_9rem] items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <div key={`${row.slot.id}-${row.date}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 xl:grid xl:grid-cols-[2.25rem_1fr_10.5rem_3.5rem_6.5rem_9rem] xl:gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                       <School className="w-4 h-4 text-primary" />
                     </div>
-                    <p className="text-sm font-medium text-foreground truncate">{gradesSummary(row.slot.grades)} Group</p>
-                    <div className="flex items-center gap-1.5 text-xs font-mono whitespace-nowrap">
+                    <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{gradesSummary(row.slot.grades)} Group</p>
+                    <div className="order-last basis-full pl-12 xl:order-none xl:basis-auto xl:pl-0 flex items-center gap-1.5 text-xs font-mono whitespace-nowrap">
                       <Clock className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
                       <span className="font-semibold text-foreground">{weekdayName(row.date)}, {shortDate(row.date)}</span>
                       <span className="text-muted-foreground">· {row.clock}</span>
                     </div>
-                    <span />
+                    <span className="hidden xl:block" />
                     <SessionStatusPill status={isThisWeek ? "scheduled" : "upcoming"} />
                     <button
                       onClick={() => skipOccurrence(row.slot.id, row.date)}
@@ -281,18 +281,20 @@ export default function TutorSchedule() {
 
               const s = row.session;
               return (
-                <div key={s.id} className="grid grid-cols-[2.25rem_1fr_10.5rem_3.5rem_6.5rem_9rem] items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 xl:grid xl:grid-cols-[2.25rem_1fr_10.5rem_3.5rem_6.5rem_9rem] xl:gap-3 py-3 first:pt-0 last:pb-0">
                   <Avatar name={s.student} size={9} />
-                  <div className="min-w-0">
+                  <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">{s.student}</p>
                     <CourseTag course={s.course} />
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs font-mono whitespace-nowrap">
+                  {/* Below xl the date drops under the name, with the length on it */}
+                  <div className="order-last basis-full pl-12 xl:order-none xl:basis-auto xl:pl-0 flex items-center gap-1.5 text-xs font-mono whitespace-nowrap">
                     <Clock className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
                     <span className="font-semibold text-foreground">{weekdayName(row.date)}, {shortDate(row.date)}</span>
                     <span className="text-muted-foreground">· {s.clock}</span>
+                    <span className="text-muted-foreground xl:hidden">· {s.duration}m</span>
                   </div>
-                  <span className="text-[11px] font-mono text-muted-foreground">{s.duration}m</span>
+                  <span className="hidden xl:block text-[11px] font-mono text-muted-foreground">{s.duration}m</span>
                   {/* A student's request shows as Requested until the tutor confirms it */}
                   {s.requested
                     ? <span className="justify-self-start text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Requested</span>
@@ -396,7 +398,7 @@ export default function TutorSchedule() {
                                     </p>
                                   ))}
                                   <button type="button" onClick={() => setNotesModalSession(s)}
-                                    className="text-[11px] font-mono text-primary hover:underline">
+                                    className="text-[11px] font-semibold text-primary hover:underline">
                                     {notes.length > 2 ? `+${notes.length - 2} more · View all` : "View all"}
                                   </button>
                                 </div>

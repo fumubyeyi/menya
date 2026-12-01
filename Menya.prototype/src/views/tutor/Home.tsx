@@ -155,7 +155,7 @@ export default function TutorHome() {
           <div className="flex items-center gap-2 mb-4">
             <HelpCircle className="w-4 h-4 text-blue-600" />
             <h2 className="text-sm font-semibold text-foreground">Asked for help</h2>
-            <span className="text-[11px] font-mono text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-200 px-2 py-0.5 rounded-full ml-auto">
+            <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-200 px-2 py-0.5 rounded-full ml-auto">
               {helpRows.length} waiting
             </span>
           </div>
@@ -199,7 +199,7 @@ export default function TutorHome() {
           <div className="flex items-center gap-2 mb-4">
             <CalendarPlus className="w-4 h-4 text-primary" />
             <h2 className="text-sm font-semibold text-foreground">Session requests</h2>
-            <span className="text-[11px] font-mono text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200 px-2 py-0.5 rounded-full ml-auto">
+            <span className="text-[11px] font-semibold text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200 px-2 py-0.5 rounded-full ml-auto">
               {sessionRequests.length} to confirm
             </span>
           </div>
@@ -242,17 +242,17 @@ export default function TutorHome() {
 
       {/* Pending Roll Calls */}
       {pendingRollCalls.length > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-5">
+        <div className="bg-card border border-border border-l-4 border-l-red-500 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <ClipboardCheck className="w-4 h-4 text-red-600" />
             <h2 className="text-sm font-semibold text-foreground">Pending Roll Calls</h2>
-            <span className="text-[11px] font-mono text-red-700 bg-red-100 px-2 py-0.5 rounded-full ml-auto">
+            <span className="text-[11px] font-semibold text-red-700 bg-red-50 dark:bg-red-950/50 dark:text-red-200 px-2 py-0.5 rounded-full ml-auto">
               {pendingRollCalls.length} session{pendingRollCalls.length === 1 ? "" : "s"}
             </span>
           </div>
           <div className="space-y-2">
             {pendingRollCalls.map((s) => (
-              <div key={s.id} className="flex items-center gap-3 bg-card border border-border rounded-lg p-3">
+              <div key={s.id} className="flex items-center gap-3 border border-border rounded-lg p-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">{s.student}</p>
                   <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -261,8 +261,8 @@ export default function TutorHome() {
                   </div>
                 </div>
                 <button
-                  onClick={() => navigate("/tutor/attendance")}
-                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 transition-colors"
+                  onClick={() => navigate(`/tutor/attendance?session=${s.id}`)}
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
                 >
                   <ClipboardCheck className="w-3.5 h-3.5" /> Take Attendance
                 </button>
@@ -274,11 +274,11 @@ export default function TutorHome() {
 
       {/* Needs Attention */}
       {attentionRows.length > 0 && (
-        <div className="bg-muted/40 border border-border rounded-xl p-5">
+        <div className="bg-card border border-border border-l-4 border-l-amber-500 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <AlertTriangle className="w-4 h-4 text-amber-600" />
             <h2 className="text-sm font-semibold text-foreground">Needs Attention</h2>
-            <span className="text-[11px] font-mono text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full ml-auto">
+            <span className="text-[11px] font-semibold text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200 px-2 py-0.5 rounded-full ml-auto">
               {attentionRows.length} student{attentionRows.length === 1 ? "" : "s"}
             </span>
           </div>
@@ -286,20 +286,20 @@ export default function TutorHome() {
             {(showAllAttention ? attentionRows : attentionRows.slice(0, 2)).map((s) => {
               const meta = statusMeta[s.status];
               return (
-                <div key={s.id} className="flex flex-col gap-2.5 bg-card border border-border rounded-lg p-3">
+                <div key={s.id} className="flex flex-col gap-2.5 border border-border rounded-lg p-3">
                   <div className="flex items-center gap-3">
                     <Avatar name={s.name} size={9} />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
                       <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${meta.cls}`}>{meta.label}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${meta.cls}`}>{meta.label}</span>
                       </div>
                     </div>
                     <button
                       onClick={() => scheduleCheckIn(s.name)}
-                      className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-700 border border-amber-300 hover:bg-amber-100 transition-colors"
+                      className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary border border-primary/40 hover:bg-primary/5 transition-colors"
                     >
-                      Schedule Check-in
+                      Schedule check-in
                     </button>
                   </div>
                 </div>
@@ -309,7 +309,7 @@ export default function TutorHome() {
           {attentionRows.length > 2 && (
             <button
               onClick={() => setShowAllAttention((v) => !v)}
-              className="w-full mt-3 flex items-center justify-center gap-0.5 text-xs text-primary hover:underline font-mono"
+              className="w-full mt-3 flex items-center justify-center gap-0.5 text-xs font-semibold text-primary hover:underline"
             >
               {showAllAttention ? "Show less" : `View more (${attentionRows.length - 2})`}
               <ChevronRight className={`w-3.5 h-3.5 transition-transform ${showAllAttention ? "-rotate-90" : "rotate-90"}`} />
@@ -319,70 +319,49 @@ export default function TutorHome() {
       )}
 
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* This Week — whether this tutor is actually scheduled on each of the
-            program's two recurring days, not just their stated preference. */}
-        <div className="lg:col-span-2 bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <CalendarClock className="w-4 h-4 text-primary" /> This Week
-            </h2>
+      {/* This Week: whether this tutor is scheduled on each of the program's
+          two recurring days, with the times. Edit sets which days they're
+          willing to be assigned (EditDayPreferenceModal). One card instead of
+          a separate Recurring Availability card listing the same slots. */}
+      <div className="bg-card border border-border rounded-xl p-4">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <CalendarClock className="w-4 h-4 text-primary" /> This Week
+          </h2>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setDayPrefModal(true)}
+              className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+            >
+              <Pencil className="w-3.5 h-3.5" /> Edit days
+            </button>
             <button
               onClick={() => navigate("/tutor/schedule")}
-              className="flex items-center gap-0.5 text-xs text-primary hover:underline font-mono"
+              className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
             >
               Schedule <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {PREFERENCE_DAYS.map((day) => {
-              const daySlots = mySlots.filter((s) => s.day === day);
-              const scheduled = daySlots.length > 0;
-              return (
-                <div key={day} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${scheduled ? "border-primary/30 bg-primary/5" : "border-border bg-muted/20"}`}>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">{day}</p>
-                    <p className="text-[11px] font-mono text-muted-foreground truncate">
-                      {scheduled ? daySlots.map((s) => gradesSummary(s.grades)).join(", ") : "Not scheduled"}
-                    </p>
-                  </div>
-                  <p className="text-[11px] font-mono text-muted-foreground flex-shrink-0 text-right">
-                    {dateForDay(day)}
-                    {scheduled && <> · {daySlots.map((s) => formatTime12h(s.time)).join(", ")}</>}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {PREFERENCE_DAYS.map((day) => {
+            const daySlots = mySlots.filter((s) => s.day === day);
+            const scheduled = daySlots.length > 0;
+            return (
+              <div key={day} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${scheduled ? "border-primary/30 bg-primary/5" : "border-border bg-muted/20"}`}>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">{day}</p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {scheduled ? daySlots.map((s) => gradesSummary(s.grades)).join(", ") : "Not scheduled"}
                   </p>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Recurring Availability — the tutor's own standing weekly slots, with
-            a shortcut to edit which days they're willing to be assigned (see
-            EditDayPreferenceModal). Sits beside This Week since both describe
-            the same weekly schedule, just preference vs. actual assignment. */}
-        <div className="bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <CalendarClock className="w-4 h-4 text-primary" /> Recurring Availability
-            </h2>
-            <button
-              onClick={() => setDayPrefModal(true)}
-              className="flex items-center gap-1.5 text-xs text-primary hover:underline font-mono"
-            >
-              <Pencil className="w-3.5 h-3.5" /> Edit
-            </button>
-          </div>
-          {mySlots.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {mySlots.map((slot) => (
-                <span key={slot.id} className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-muted text-foreground border border-border">
-                  {slot.day} · {formatTime12h(slot.time)}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Not currently assigned to a recurring slot.</p>
-          )}
+                <p className="text-[11px] font-mono text-muted-foreground flex-shrink-0 text-right">
+                  {dateForDay(day)}
+                  {scheduled && <> · {daySlots.map((s) => formatTime12h(s.time)).join(", ")}</>}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -390,10 +369,9 @@ export default function TutorHome() {
         {/* Upcoming Sessions — this week, not just today */}
         <div className="lg:col-span-2">
           <div className="bg-card border border-border rounded-xl p-5">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <h2 className="text-sm font-semibold text-foreground">Upcoming Sessions</h2>
               <div className="flex items-center gap-3">
-               
                 <button
                   onClick={() => setModal(true)}
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors"
@@ -402,7 +380,7 @@ export default function TutorHome() {
                 </button>
                 <button
                   onClick={() => navigate("/tutor/schedule")}
-                  className="flex items-center gap-0.5 text-xs text-primary hover:underline font-mono"
+                  className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
                 >
                   Schedule <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -415,13 +393,14 @@ export default function TutorHome() {
                 {upcomingQueue.map((s) => {
                   const eff = effectiveDate(s);
                   return (
-                  <div key={s.id} className="grid grid-cols-[2.25rem_1fr_10.5rem_6.5rem_5.5rem] items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 xl:grid xl:grid-cols-[2.25rem_1fr_10.5rem_6.5rem_5.5rem] xl:gap-3 py-3 first:pt-0 last:pb-0">
                     <Avatar name={s.student} size={9} />
-                    <div className="min-w-0">
+                    <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{s.student}</p>
                       <CourseTag course={s.course} />
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono whitespace-nowrap">
+                    {/* Below xl the date drops under the name */}
+                    <div className="order-last basis-full pl-12 xl:order-none xl:basis-auto xl:pl-0 flex items-center gap-1.5 text-xs text-muted-foreground font-mono whitespace-nowrap">
                       <Clock className="w-3.5 h-3.5 flex-shrink-0" />
                       {eff ? <><span className="font-semibold text-foreground">{weekdayName(eff)}, {shortDate(eff)}</span> · {s.clock}</> : <>{s.time} · {s.clock}</>}
                     </div>
@@ -465,7 +444,7 @@ export default function TutorHome() {
               </h2>
               <button
                 onClick={() => navigate("/tutor/search")}
-                className="flex items-center gap-0.5 text-xs text-primary hover:underline font-mono"
+                className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
               >
                 Search <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -477,7 +456,7 @@ export default function TutorHome() {
                   onClick={() => navigate("/tutor/search")}
                   className="w-full flex items-start gap-2 text-left p-2 -mx-2 rounded-lg hover:bg-muted/40 transition-colors"
                 >
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono flex-shrink-0 mt-0.5 ${matchStrengthMeta[q.result.matchStrength].cls}`}>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold flex-shrink-0 mt-0.5 ${matchStrengthMeta[q.result.matchStrength].cls}`}>
                     {matchStrengthMeta[q.result.matchStrength].label}
                   </span>
                   <span className="text-xs text-foreground line-clamp-2 flex-1">{q.promptText}</span>
@@ -493,7 +472,7 @@ export default function TutorHome() {
             <h2 className="text-sm font-semibold text-foreground">My Students</h2>
             <button
               onClick={() => navigate("/tutor/students")}
-              className="flex items-center gap-0.5 text-xs text-primary hover:underline font-mono"
+              className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
             >
               View all <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -510,9 +489,9 @@ export default function TutorHome() {
                   <ProgressRing value={s.progress} size={40} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
-                    <p className="text-[11px] font-mono text-muted-foreground">Gr {s.grade} · {s.sessions} sessions</p>
+                    <p className="text-[11px] text-muted-foreground">Grade {s.grade} · {s.sessions} sessions</p>
                   </div>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${meta.cls}`}>{meta.label}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${meta.cls}`}>{meta.label}</span>
                 </div>
               );
             })}

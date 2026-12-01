@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { ClipboardCheck, Check, ChevronDown, ChevronUp, Users as GroupIcon, ClipboardPlus, MessageSquareText, CalendarClock } from "lucide-react";
 import Avatar from "../../components/Avatar";
 import CourseTag from "../../components/CourseTag";
@@ -77,16 +78,16 @@ function SessionCard({ session, roster, existing, loggedByTutor, onSave, default
         </div>
         <SessionStatusPill status={session.status} />
         {notedCount > 0 && (
-          <span title={`${notedCount} student note${notedCount === 1 ? "" : "s"}`} className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-mono font-semibold text-blue-700 bg-blue-50">
+          <span title={`${notedCount} student note${notedCount === 1 ? "" : "s"}`} className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-semibold text-blue-700 bg-blue-50">
             <MessageSquareText className="w-3 h-3" /> {notedCount}
           </span>
         )}
         {existing ? (
-          <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono font-semibold ${rateCls(attendanceRate(existing.entries))}`}>
+          <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${rateCls(attendanceRate(existing.entries))}`}>
             {attendanceRate(existing.entries)}% present
           </span>
         ) : (
-          <span className="text-[11px] px-2 py-0.5 rounded-full font-mono font-semibold text-amber-700 bg-amber-50">Not logged</span>
+          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold text-amber-700 bg-amber-50">Not logged</span>
         )}
         <button
           onClick={() => setExpanded((v) => !v)}
@@ -113,7 +114,7 @@ function SessionCard({ session, roster, existing, loggedByTutor, onSave, default
               <div className="overflow-x-auto border border-border rounded-lg">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-[11px] font-mono text-muted-foreground uppercase tracking-wide bg-muted/40">
+                    <tr className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide bg-muted/40">
                       <th className="text-left py-2 pl-2 pr-2">Student</th>
                       <th className="text-left py-2 px-2 w-32">Status</th>
                       <th className="text-left py-2 pl-3 pr-3">Notes</th>
@@ -132,7 +133,7 @@ function SessionCard({ session, roster, existing, loggedByTutor, onSave, default
                           <button
                             type="button"
                             onClick={() => setMarks((m) => ({ ...m, [s.id]: m[s.id] === "absent" ? "present" : "absent" }))}
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-medium transition-colors ${
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${
                               (marks[s.id] ?? "present") === "present"
                                 ? "bg-emerald-100 text-emerald-700 border-emerald-300"
                                 : "bg-red-50 text-red-700 border-red-200"
@@ -186,6 +187,20 @@ export default function TutorAttendance() {
   // Clock of a slot just turned into a real session, so its card can open already
   // expanded instead of making the tutor find and re-click it in the list.
   const [pendingExpandClock, setPendingExpandClock] = useState<string | null>(null);
+  // Opened from a session elsewhere (Home's "Take Attendance" links to
+  // /tutor/attendance?session=42): that card opens expanded and scrolls into view.
+  const [searchParams] = useSearchParams();
+  const focusId = Number(searchParams.get("session")) || null;
+  useEffect(() => {
+    if (!focusId) return;
+    const focused = sessions.find((s) => s.id === focusId);
+    if (focused) setMode(focused.location === "in-person" ? "in-person" : "online");
+    requestAnimationFrame(() =>
+      document.getElementById(`session-${focusId}`)?.scrollIntoView({ behavior: "smooth", block: "start" })
+    );
+    // Only when the link changes, not on every sessions update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId]);
 
   // Local calendar date, not toISOString()'s UTC one — otherwise "today" can roll
   // over a day early/late depending on the tutor's timezone, mismatching both the
@@ -283,15 +298,16 @@ export default function TutorAttendance() {
             {tutorSessions.map((session) => {
               const existing = attendanceForSession(session, sessions, attendanceSessions);
               return (
+                <div key={session.id} id={`session-${session.id}`} className="scroll-mt-4">
                 <SessionCard
-                  key={session.id}
                   session={session}
                   roster={rosterForSession(session, students)}
                   existing={existing}
                   loggedByTutor={existing ? getTutorById(tutors, existing.tutorId) : undefined}
                   onSave={(entries) => saveForSession(session, entries)}
-                  defaultExpanded={session.date === todayISO && session.clock === pendingExpandClock}
+                  defaultExpanded={session.id === focusId || (session.date === todayISO && session.clock === pendingExpandClock)}
                 />
+                </div>
               );
             })}
 
