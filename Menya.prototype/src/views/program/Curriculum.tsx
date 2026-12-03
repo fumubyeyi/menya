@@ -13,12 +13,12 @@ import { useCurriculum } from "../../context/CurriculumContext";
 import { useAuth } from "../../context/AuthContext";
 import { diffCls, chapterContentGaps, courseContentGaps } from "../../lib/constants";
 import type { CurriculumCourse, CurriculumChapter } from "../../types";
-import { PageHeaderSubtitle, PageHeaderActions } from "../../context/PageHeaderContext";
+import FilterSelect from "../../components/FilterSelect";
+import { SearchBox, Toolbar } from "../../components/SortableTable";
 
 const VISIBLE_MODULES = 5;
 
 const CONTENT_OPTIONS = [
-  { value: "all",      label: "All content"    },
   { value: "gaps",     label: "Needs content"  },
   { value: "complete", label: "Fully authored" },
 ];
@@ -30,8 +30,9 @@ export default function Curriculum() {
   const isAdmin = !!user?.isAdmin;
   const { courses, addCourse, importChapters, addChapter, addModule, updateModule, updateChapterTest } = useCurriculum();
   const [query, setQuery] = useState("");
-  const [gradeFilter, setGradeFilter] = useState("all");
-  const [contentFilter, setContentFilter] = useState("all");
+  // "" = all, as FilterSelect uses.
+  const [gradeFilter, setGradeFilter] = useState("");
+  const [contentFilter, setContentFilter] = useState("");
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
   const [showAddCourse, setShowAddCourse] = useState(false);
@@ -65,14 +66,14 @@ export default function Curriculum() {
   };
 
   const filteredCourses = courses.filter((course) => {
-    if (gradeFilter !== "all" && course.grade !== gradeFilter) return false;
+    if (gradeFilter && course.grade !== gradeFilter) return false;
     const gaps = courseContentGaps(course);
     if (contentFilter === "gaps" && gaps === 0) return false;
     if (contentFilter === "complete" && gaps > 0) return false;
     return courseMatchesQuery(course);
   });
 
-  const filtersActive = q !== "" || gradeFilter !== "all" || contentFilter !== "all";
+  const filtersActive = q !== "" || gradeFilter !== "" || contentFilter !== "";
   // Remount the carousel whenever the visible set changes so embla re-inits cleanly.
   const carouselKey = filteredCourses.map((c) => c.id).join(",");
 
@@ -104,54 +105,30 @@ export default function Curriculum() {
 
   return (
     <div className="p-6 space-y-5 max-w-screen-xl mx-auto">
-      <PageHeaderSubtitle>
-        {totalChapters} chapters · {totalModules} modules across {courses.length} math courses
-        {totalContentGaps > 0 && ` · ${totalContentGaps} modules need content`}
-      </PageHeaderSubtitle>
-      {isAdmin && (
-        <PageHeaderActions>
-          <button onClick={() => setShowImportCourse(true)} className="flex items-center gap-1.5 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
-            <Upload className="w-4 h-4" />
-            Import Curriculum
-          </button>
-          <button onClick={() => setShowBootstrapCourse(true)} className="flex items-center gap-1.5 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
-            <Wand2 className="w-4 h-4" />
-            Bootstrap with AI
-          </button>
-          <button onClick={() => setShowAddCourse(true)} className="flex items-center gap-2 bg-primary text-primary-foreground text-sm font-medium px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">
-            <PlusCircle className="w-4 h-4" />
-            Add Course
-          </button>
-        </PageHeaderActions>
-      )}
-
-      {/* Search & filters */}
-      <div className="flex gap-3 flex-wrap items-center">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search courses, chapters, modules…"
-            className="w-full pl-9 pr-4 py-2 text-sm bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
-        </div>
-        <select
-          value={gradeFilter}
-          onChange={(e) => setGradeFilter(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-        >
-          <option value="all">All grades</option>
-          {gradeOptions.map((g) => <option key={g} value={g}>Grade {g}</option>)}
-        </select>
-        <select
-          value={contentFilter}
-          onChange={(e) => setContentFilter(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-        >
-          {CONTENT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
+      {/* Search, filters, totals and (for admins) the add buttons */}
+      <Toolbar>
+        <SearchBox label="Search curriculum" placeholder="Search courses, chapters, modules" value={query} onChange={setQuery} />
+        <FilterSelect label="Grade" value={gradeFilter} onChange={setGradeFilter} allLabel="All grades"
+          options={gradeOptions.map((g) => ({ value: String(g), label: `Grade ${g}` }))} />
+        <FilterSelect label="Content" value={contentFilter} onChange={setContentFilter} allLabel="All content" options={CONTENT_OPTIONS} />
+        <p className="ml-auto text-xs text-muted-foreground">
+          {totalChapters} chapters · {totalModules} modules
+          {totalContentGaps > 0 && <span className="text-amber-700 dark:text-amber-300"> · {totalContentGaps} need content</span>}
+        </p>
+        {isAdmin && (
+          <>
+            <button onClick={() => setShowImportCourse(true)} className="flex items-center gap-1.5 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
+              <Upload className="w-4 h-4" /> Import
+            </button>
+            <button onClick={() => setShowBootstrapCourse(true)} className="flex items-center gap-1.5 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
+              <Wand2 className="w-4 h-4" /> Bootstrap with AI
+            </button>
+            <button onClick={() => setShowAddCourse(true)} className="flex items-center gap-2 bg-primary text-primary-foreground text-sm font-semibold px-3.5 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+              <PlusCircle className="w-4 h-4" /> Add course
+            </button>
+          </>
+        )}
+      </Toolbar>
 
       {/* Course carousel */}
       {courses.length === 0 ? (
@@ -168,7 +145,7 @@ export default function Curriculum() {
         <Carousel key={carouselKey} setApi={setApi} opts={{ align: "start" }} className="space-y-3">
           {/* Carousel nav */}
           <div className="flex items-center justify-between">
-            <p className="text-xs font-mono text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {filtersActive && `${filteredCourses.length} of ${courses.length} courses · `}
               Course {Math.min(current, filteredCourses.length - 1) + 1} / {filteredCourses.length}
             </p>
@@ -194,7 +171,7 @@ export default function Curriculum() {
                           {course.chapters.length} chapters · {moduleCount} modules
                         </span>
                         {courseGaps > 0 && (
-                          <span className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-mono text-amber-700 bg-amber-50 flex-shrink-0">
+                          <span className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-mono text-amber-700 bg-amber-50 dark:text-amber-200 dark:bg-amber-900/40 flex-shrink-0">
                             <AlertTriangle className="w-3 h-3" />{courseGaps} incomplete
                           </span>
                         )}
@@ -232,7 +209,7 @@ export default function Curriculum() {
                                   <h3 className="text-sm font-semibold text-foreground leading-snug flex-1">{chapter.title}</h3>
                                   <div className="flex items-center gap-1.5 flex-shrink-0">
                                     {gaps > 0 && (
-                                      <span className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-mono text-amber-700 bg-amber-50">
+                                      <span className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-mono text-amber-700 bg-amber-50 dark:text-amber-200 dark:bg-amber-900/40">
                                         <AlertTriangle className="w-3 h-3" />{gaps} incomplete
                                       </span>
                                     )}

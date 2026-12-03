@@ -1,4 +1,4 @@
-import { useState, type ElementType, type ReactNode } from "react";
+import type { ElementType, ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { Users, CalendarDays, GraduationCap, ClipboardCheck } from "lucide-react";
@@ -6,15 +6,8 @@ import StatTile from "../../components/StatTile";
 import { useSessions } from "../../context/SessionsContext";
 import { useCurriculum } from "../../context/CurriculumContext";
 import { useAttendance } from "../../context/AttendanceContext";
-import { courseCompletion } from "../../lib/constants";
+import { courseCompletion, rateCls, shortDate, weekdayName } from "../../lib/constants";
 import { students, tutors, attendanceRate, attendanceSessionLabel, tutorNameById } from "../../data";
-import { PageHeaderSubtitle } from "../../context/PageHeaderContext";
-
-function rateCls(rate: number) {
-  if (rate >= 90) return "text-emerald-700 bg-emerald-50";
-  if (rate >= 75) return "text-amber-700 bg-amber-50";
-  return "text-red-700 bg-red-50";
-}
 
 // Student outcome mix — computed from the live roster rather than a fixed tuple.
 // Flagged statuses lead the list so the card reads "who needs a look" first.
@@ -23,8 +16,8 @@ function rateCls(rate: number) {
 // the same status text shades statusMeta uses (lib/constants.tsx) for the
 // legend, giving At Risk/Needs Support extra emphasis via `flagged`.
 const OUTCOME_META = [
-  { key: "at-risk",       label: "At Risk",       bar: "var(--destructive)", textCls: "text-red-700",     flagged: true  },
-  { key: "needs-support", label: "Needs Support", bar: "var(--warning)",     textCls: "text-amber-700",   flagged: true  },
+  { key: "at-risk",       label: "At Risk",       bar: "var(--destructive)", textCls: "text-red-700 dark:text-red-300",         flagged: true  },
+  { key: "needs-support", label: "Needs Support", bar: "var(--warning)",     textCls: "text-amber-700 dark:text-amber-300",     flagged: true  },
   { key: "on-track",      label: "On Track",      bar: "var(--info)",        textCls: "text-blue-700",    flagged: false },
   { key: "exceeding",     label: "Exceeding",     bar: "var(--success)",     textCls: "text-emerald-700", flagged: false },
 ] as const;
@@ -76,7 +69,7 @@ function ListRow({ Icon, iconCls, title, subtitle, badge, badgeCls }: {
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">{title}</p>
-        <p className="text-xs text-muted-foreground font-mono">{subtitle}</p>
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
       </div>
       <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono font-semibold flex-shrink-0 ${badgeCls}`}>{badge}</span>
     </div>
@@ -89,7 +82,6 @@ function EmptyRow({ message }: { message: string }) {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [_tab] = useState("overview");
   const { sessions } = useSessions();
   const { courses } = useCurriculum();
   const { attendanceSessions } = useAttendance();
@@ -114,14 +106,12 @@ export default function Dashboard() {
   // below — kept out of this row so the same numbers aren't shown twice.
   const kpis = [
     { label: "Students Enrolled", value: students.length, delta: "Current roster", Icon: Users, color: "#5E6B72", onClick: () => navigate("/program/students") },
-    { label: "Scheduled Sessions", value: sessions.length, delta: "In the program schedule", Icon: CalendarDays, color: "#5E6B72", onClick: () => navigate("/program/sessions") },
+    { label: "Scheduled Sessions", value: sessions.length, delta: "In the program schedule", Icon: CalendarDays, color: "#5E6B72", onClick: () => navigate("/program/attendance/in-person") },
     { label: "Active Tutors", value: tutors.length, delta: "In tutor directory", Icon: GraduationCap, color: "#5E6B72", onClick: () => navigate("/program/tutors") },
   ];
 
   return (
     <div className="p-6 space-y-6 max-w-screen-xl mx-auto">
-      <PageHeaderSubtitle>Summer 2026 · Week 6 of 10</PageHeaderSubtitle>
-
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {kpis.map(({ label, value, delta, Icon, color, onClick }) => (
@@ -192,7 +182,7 @@ export default function Dashboard() {
                   className="w-full flex items-center gap-2 -mx-1 px-1 py-0.5 rounded hover:bg-muted transition-colors"
                 >
                   <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: bar }} />
-                  <span className={`text-xs font-mono flex-1 truncate text-left ${flagged ? `font-semibold ${textCls}` : "text-muted-foreground"}`}>{label}</span>
+                  <span className={`text-xs flex-1 truncate text-left ${flagged ? `font-semibold ${textCls}` : "text-muted-foreground"}`}>{label}</span>
                   <span className={`text-xs font-mono tabular-nums flex-shrink-0 ${flagged ? `font-bold ${textCls}` : "text-muted-foreground"}`}>{pct}%</span>
                 </button>
               ))}
@@ -200,7 +190,7 @@ export default function Dashboard() {
           </div>
         </DashboardCard>
 
-        <DashboardCard title="Recent Activity" subtitle="Latest attendance logged by tutors." actionLabel="View all" onAction={() => navigate("/program/sessions")}>
+        <DashboardCard title="Recent Activity" subtitle="Latest attendance logged by tutors." actionLabel="View all" onAction={() => navigate("/program/attendance/in-person")}>
           {recentActivity.length === 0 ? (
             <EmptyRow message="No attendance logged yet." />
           ) : (
@@ -213,7 +203,7 @@ export default function Dashboard() {
                     Icon={ClipboardCheck}
                     iconCls="bg-primary/10 text-primary"
                     title={`${tutorNameById(a.tutorId)} logged ${attendanceSessionLabel(a)}`}
-                    subtitle={a.date}
+                    subtitle={`${weekdayName(a.date)}, ${shortDate(a.date)}`}
                     badge={`${rate}%`}
                     badgeCls={rateCls(rate)}
                   />
@@ -237,26 +227,26 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="flex justify-end gap-4 mb-4">
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="w-3 h-0.5 bg-[#2F4F4F] inline-block rounded" />Enrolled</span>
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="w-3 h-0.5 bg-[#708090] inline-block rounded" />Completion</span>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="w-3 h-1.5 bg-primary inline-block rounded" />Enrolled</span>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="w-3 h-1.5 bg-brand-amber inline-block rounded" />Completion</span>
         </div>
 
-        <div className="hidden sm:grid sm:grid-cols-[9rem_1fr_1fr] gap-x-5 text-[10px] font-mono uppercase tracking-wide text-muted-foreground mb-2">
+        <div className="hidden sm:grid sm:grid-cols-[9rem_1fr_1fr] gap-x-5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
           <span>Course</span><span>Enrolled</span><span>Completion</span>
         </div>
         <div className="space-y-2.5">
           {courseStats.map(({ course, enrolled, pct }) => (
             <div key={course.id} className="grid grid-cols-1 sm:grid-cols-[9rem_1fr_1fr] gap-x-5 gap-y-1.5 sm:items-center">
-              <span className="text-xs font-mono text-foreground truncate">{course.name}</span>
+              <span className="text-sm text-foreground truncate">{course.name}</span>
               <div className="flex items-center gap-2">
                 <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                  <div className="h-full rounded-full transition-all" style={{ width: `${(enrolled / maxEnrolled) * 100}%`, backgroundColor: "#2F4F4F" }} />
+                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(enrolled / maxEnrolled) * 100}%` }} />
                 </div>
                 <span className="text-[11px] font-mono text-muted-foreground tabular-nums w-8 text-right shrink-0">{enrolled}</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                  <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: "#F0981E" }} />
+                  <div className="h-full rounded-full bg-brand-amber transition-all" style={{ width: `${pct}%` }} />
                 </div>
                 <span className="text-[11px] font-mono text-muted-foreground tabular-nums w-8 text-right shrink-0">{pct}%</span>
               </div>

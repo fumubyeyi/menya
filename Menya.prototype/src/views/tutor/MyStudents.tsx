@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router";
 import { ArrowDown, ArrowUp, ArrowUpDown, Flame, Search, X } from "lucide-react";
-import FilterSelect from "../../components/tutor/FilterSelect";
+import FilterSelect from "../../components/FilterSelect";
 import {
   createColumnHelper, flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable,
   type ColumnFiltersState, type FilterFn, type SortingState,

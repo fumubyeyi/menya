@@ -27,7 +27,11 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/program/dashboard",  label: "Dashboard",  Icon: LayoutDashboard },
     { to: "/program/students",   label: "Students",   Icon: Users           },
     { to: "/program/curriculum", label: "Curriculum", Icon: BookOpen        },
-    { to: "/program/sessions",   label: "Attendance", Icon: Calendar },
+    { to: "/program/attendance", label: "Attendance", Icon: ClipboardCheck,
+      children: [
+        { to: "/program/attendance/in-person", label: "In-person" },
+        { to: "/program/attendance/online",    label: "Online"    },
+      ] },
     { to: "/program/schedule",   label: "Schedule",   Icon: CalendarRange   },
     { to: "/program/tutors",     label: "Tutors",     Icon: UserCog         },
     { to: "/program/alumni",     label: "Alumni",     Icon: Award           },
@@ -125,7 +129,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
     "/program/dashboard":  "Program Overview",
     "/program/students":   "Student Roster",
     "/program/curriculum": "Curriculum Library",
-    "/program/sessions":   "Attendance",
+    "/program/attendance": "Attendance",
     "/program/schedule":   "Schedule",
     "/program/tutors":     "Tutors",
     "/program/alumni":     "Alumni Tracking",
@@ -143,9 +147,10 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
 
   const basePath = "/" + location.pathname.split("/").slice(1, 3).join("/");
   const pageTitle = titleMap[basePath] ?? "Dashboard";
-  // Students and tutors navigate from a top bar on wide screens (see the
-  // sidebar note); Program, with more sections, keeps the sidebar.
-  const topNav = role === "student" || role === "tutor";
+  // Everyone navigates from a top bar on wide screens (see the sidebar note).
+  // Program has seven links, so between lg and xl they show as icons only
+  // (the name is still read out, and shown on hover).
+  const iconOnly = role === "program";
   // My Courses stays highlighted while inside a module.
   const inModule = basePath === "/student/module";
   const navActive = (to: string, isActive: boolean) => isActive || (inModule && to === "/student/learning");
@@ -154,11 +159,10 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
     <div className={`flex h-screen bg-background overflow-hidden ${theme === "dark" ? "dark" : ""} ${roleTheme ?? ""}`} style={{ colorScheme: theme }}>
       {mobileOpen && <div className="fixed inset-0 bg-black/40 z-20 lg:hidden" onClick={() => setMobileOpen(false)} />}
 
-      {/* Sidebar. Students and tutors get a top bar on wide screens instead
-          (their 4-5 links fit, and their pages need the width), so for them
-          this is only the phone drawer. Program keeps the sidebar. */}
+      {/* Sidebar: only the phone drawer now. On wide screens every role
+          navigates from the top bar, so pages get the full width. */}
       <aside
-        className={`fixed lg:relative z-30 inset-y-0 left-0 flex flex-col w-60 ${topNav ? "lg:hidden" : ""} flex-shrink-0 bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform duration-300 ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
+        className={`fixed lg:relative z-30 inset-y-0 left-0 flex flex-col w-60 lg:hidden flex-shrink-0 bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform duration-300 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         {/* Logo */}
         <div className="px-5 py-2.5 border-b border-sidebar-border flex items-center justify-between">
@@ -217,26 +221,23 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
             <button onClick={() => setMobileOpen(true)} className="lg:hidden text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
               <Menu className="w-5 h-5" />
             </button>
-            {topNav && (
-              <div className="hidden lg:flex items-center gap-2 mr-4 flex-shrink-0">
-                <img src="/logo.svg" alt="" className="w-9 h-9" />
-                <span className="font-brand font-bold text-foreground text-lg">Menya</span>
-              </div>
-            )}
-            {/* For students on wide screens the highlighted link names the
-                page, so the title is kept for screen readers only. */}
-            <div className={`min-w-0 ${topNav ? "lg:sr-only" : ""}`}>
+            <div className="hidden lg:flex items-center gap-2 mr-4 flex-shrink-0">
+              <img src="/logo.svg" alt="" className="w-9 h-9" />
+              <span className="font-brand font-bold text-foreground text-lg">Menya</span>
+            </div>
+            {/* On wide screens the highlighted link names the page, so the
+                title is kept for screen readers only. */}
+            <div className="min-w-0 lg:sr-only">
               <h1 className="font-display font-semibold text-foreground text-xl leading-tight truncate">{pageTitle}</h1>
             </div>
-            {topNav && (
-              <nav className="hidden lg:flex items-center gap-1" aria-label="Main">
+            <nav className="hidden lg:flex items-center gap-1" aria-label="Main">
                 {nav.map(({ to, label, short, Icon, children }) => children ? (
                   // Opens a menu of its sub-pages (e.g. Attendance: In-person, Online)
                   <DropdownMenu key={to}>
-                    <DropdownMenuTrigger
-                      className={`flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${location.pathname.startsWith(to) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
+                    <DropdownMenuTrigger title={iconOnly ? label : undefined}
+                      className={`flex items-center gap-2 ${iconOnly ? "px-2.5 xl:px-3.5" : "px-3.5"} py-2 rounded-full text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${location.pathname.startsWith(to) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
                     >
-                      <Icon className="w-4 h-4" /> {short ?? label}
+                      <Icon className="w-4 h-4" /> <span className={iconOnly ? "sr-only xl:not-sr-only" : ""}>{short ?? label}</span>
                       <ChevronDown className="w-3.5 h-3.5" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="min-w-[10rem] rounded-lg">
@@ -249,28 +250,16 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : (
-                  <NavLink key={to} to={to}
-                    className={({ isActive: routeActive }) => `flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-medium transition-colors ${navActive(to, routeActive) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
+                  <NavLink key={to} to={to} title={iconOnly ? label : undefined}
+                    className={({ isActive: routeActive }) => `flex items-center gap-2 ${iconOnly ? "px-2.5 xl:px-3.5" : "px-3.5"} py-2 rounded-full text-sm font-medium transition-colors ${navActive(to, routeActive) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
                   >
-                    <Icon className="w-4 h-4" /> {short ?? label}
+                    <Icon className="w-4 h-4" /> <span className={iconOnly ? "sr-only xl:not-sr-only" : ""}>{short ?? label}</span>
                   </NavLink>
                 ))}
-              </nav>
-            )}
+            </nav>
           </div>
           <div className="flex items-center gap-2 relative flex-shrink-0">
             <div ref={setActionsEl} className="flex items-center gap-2 flex-wrap justify-end empty:hidden" />
-            {role === "program" && (
-              <a
-                href="/about"
-                target="_blank"
-                rel="noreferrer"
-                className="hidden sm:flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3 py-2 rounded-lg hover:bg-muted transition-colors"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                View Public Page
-              </a>
-            )}
             <button
               onClick={() => setNotifOpen((o) => !o)}
               className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -376,7 +365,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
                     {theme === "dark" ? <Sun className="w-4 h-4 text-muted-foreground" /> : <Moon className="w-4 h-4 text-muted-foreground" />}
                     {theme === "dark" ? "Light mode" : "Dark mode"}
                   </button>
-                  {role === "tutor" && (
+                  {role !== "student" && (
                     <a
                       href="/about"
                       target="_blank"

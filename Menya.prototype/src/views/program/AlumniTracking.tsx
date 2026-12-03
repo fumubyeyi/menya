@@ -8,21 +8,20 @@ import { students } from "../../data";
 import { useAlumni } from "../../context/AlumniContext";
 import { alumniOutcomeMeta, followUpStatusMeta, exitReasonMeta, verificationMeta } from "../../lib/constants";
 import type { AlumniRecord, ExitReason, AlumniOutcome, FollowUpStatus } from "../../types";
-import { PageHeaderSubtitle } from "../../context/PageHeaderContext";
+import FilterSelect from "../../components/FilterSelect";
+import { SearchBox, Toolbar } from "../../components/SortableTable";
 
+// Filter options; "" (shown as the "All …" label) means no filter.
 const EXIT_OPTIONS: { value: string; label: string }[] = [
-  { value: "all",           label: "All Exits"           },
   { value: "graduated",     label: "Completed Program"   },
   { value: "left-program",  label: "Left Program"        },
 ];
 
 const OUTCOME_OPTIONS: { value: string; label: string }[] = [
-  { value: "all", label: "All Outcomes" },
   ...(Object.keys(alumniOutcomeMeta) as AlumniOutcome[]).map((o) => ({ value: o, label: alumniOutcomeMeta[o].label })),
 ];
 
 const FOLLOWUP_OPTIONS: { value: string; label: string }[] = [
-  { value: "all", label: "All Follow-ups" },
   ...(Object.keys(followUpStatusMeta) as FollowUpStatus[]).map((f) => ({ value: f, label: followUpStatusMeta[f].label })),
 ];
 
@@ -46,9 +45,9 @@ export default function AlumniTracking() {
   const navigate = useNavigate();
   const { alumni, updateAlumnus } = useAlumni();
   const [query, setQuery]     = useState("");
-  const [exit, setExit]       = useState("all");
-  const [outcome, setOutcome] = useState("all");
-  const [followUp, setFollowUp] = useState("all");
+  const [exit, setExit]       = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [followUp, setFollowUp] = useState("");
   const [editing, setEditing] = useState<AlumniRecord | null>(null);
   // Tab lives in the URL (?view=directory) so it's linkable and back-button aware —
   // switched via <Link>, not a button-driven state toggle.
@@ -83,9 +82,9 @@ export default function AlumniTracking() {
 
   const filtered = alumni.filter((a) => {
     const matchName     = a.name.toLowerCase().includes(query.toLowerCase());
-    const matchExit     = exit === "all" || a.exitReason === exit;
-    const matchOutcome  = outcome === "all" || a.outcome === outcome;
-    const matchFollowUp = followUp === "all" || a.followUpStatus === followUp;
+    const matchExit     = !exit || a.exitReason === exit;
+    const matchOutcome  = !outcome || a.outcome === outcome;
+    const matchFollowUp = !followUp || a.followUpStatus === followUp;
     return matchName && matchExit && matchOutcome && matchFollowUp;
   });
 
@@ -167,16 +166,15 @@ export default function AlumniTracking() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `alumni-tracking-${new Date().toISOString().slice(0, 10)}.csv`;
+    // Local date in the file name (toISOString() is UTC, a day ahead in US evenings).
+    const d = new Date();
+    link.download = `alumni-tracking-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
   return (
     <div className="p-6 max-w-screen-xl mx-auto">
-      <PageHeaderSubtitle>
-        {alumni.length} alumni tracked · students who completed or left the program, followed up on their path after high school
-      </PageHeaderSubtitle>
 
       {/* Tabs — navigation, not state: each is a link to ?view=… */}
       <nav className="flex gap-1 border-b border-border mb-5">
@@ -339,33 +337,18 @@ export default function AlumniTracking() {
 
       {tab === "directory" && (
       <div className="space-y-5">
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search alumni…"
-            className="w-full pl-9 pr-4 py-2 text-sm bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
-        </div>
-        <select value={exit} onChange={(e) => setExit(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
-          {EXIT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <select value={outcome} onChange={(e) => setOutcome(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
-          {OUTCOME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <select value={followUp} onChange={(e) => setFollowUp(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
-          {FOLLOWUP_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>   
-        <button onClick={exportCsv} className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-4 py-2 rounded-lg hover:bg-muted transition-colors">
-          <Download className="w-4 h-4" />
-          Export CSV
+      <Toolbar>
+        <SearchBox label="Search alumni" placeholder="Search by name" value={query} onChange={setQuery} />
+        <FilterSelect label="Exit" value={exit} onChange={setExit} allLabel="All exits" options={EXIT_OPTIONS} />
+        <FilterSelect label="Outcome" value={outcome} onChange={setOutcome} allLabel="All outcomes" options={OUTCOME_OPTIONS} />
+        <FilterSelect label="Follow-up" value={followUp} onChange={setFollowUp} allLabel="All follow-ups" options={FOLLOWUP_OPTIONS} />
+        <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
+          {filtered.length === alumni.length ? `${alumni.length} alumni` : `${filtered.length} of ${alumni.length} alumni`}
+        </p>
+        <button onClick={exportCsv} className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
+          <Download className="w-4 h-4" /> Export CSV
         </button>
-        </div>
+      </Toolbar>
 
       {/* Table */}
       {filtered.length === 0 ? (
@@ -378,7 +361,7 @@ export default function AlumniTracking() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border text-left text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
+                <tr className="border-b border-border bg-muted/40 text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
                   <th className="px-4 py-3 font-medium">Student</th>
                   <th className="px-4 py-3 font-medium">Exit</th>
                   <th className="px-4 py-3 font-medium">Outcome</th>

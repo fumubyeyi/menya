@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, Users, CalendarRange, ChevronDown, BellRing, Pencil, Trash2 } from "lucide-react";
-import Avatar from "../../components/Avatar";
 import CourseTag from "../../components/CourseTag";
 import SessionModal, { type PublishedGroup } from "./SessionModal";
 import RecurringSlotModal, { WEEKDAYS } from "./RecurringSlotModal";
@@ -11,7 +10,7 @@ import { useScheduleNotices } from "../../context/ScheduleNoticesContext";
 import { useRecurringSlots, type RecurringSlot } from "../../context/RecurringSlotsContext";
 import { formatSessionTime, formatTime12h, gradesSummary, PREFERENCE_DAYS } from "../../lib/constants";
 import type { Session } from "../../types";
-import { PageHeaderSubtitle, PageHeaderActions } from "../../context/PageHeaderContext";
+import ConfirmDialog from "../../components/ConfirmDialog";
 import { bySessionStart } from "../../lib/sessionOrder";
 
 export type { RecurringSlot };
@@ -44,7 +43,7 @@ export function mondayOf(d: Date): Date {
 type ModalState = { mode: "add"; prefill?: { date: string; grades: number[]; tutorIds: number[] } } | { mode: "edit"; group: PublishedGroup };
 
 export default function Schedule() {
-  const { sessions, addSessions, removeSession, removeSessions } = useSessions();
+  const { sessions, addSessions, removeSessions } = useSessions();
   const { tutors } = useTutors();
   const { addScheduleNotices } = useScheduleNotices();
   const { recurringSlots, toggleSlotTutor, saveSlot: saveSlotToContext, deleteSlot } = useRecurringSlots();
@@ -53,6 +52,7 @@ export default function Schedule() {
   const [modalState, setModalState] = useState<ModalState | null>(null);
   const [slotModal, setSlotModal] = useState<{ mode: "add" } | { mode: "edit"; slot: RecurringSlot } | null>(null);
   const [toast, setToast] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState<{ kind: "slot"; slot: RecurringSlot } | { kind: "group"; group: PublishedGroup } | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -70,7 +70,7 @@ export default function Schedule() {
     d.setDate(d.getDate() + i);
     return {
       date: toISODate(d),
-      label: d.toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric" }),
+      label: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }),
     };
   }), [weekStart]);
   const weekLabel = useMemo(() => {
@@ -163,72 +163,75 @@ export default function Schedule() {
     setToast(`Notified ${tutorCounts.size} tutor${tutorCounts.size === 1 ? "" : "s"} about this week's schedule.`);
   };
 
-  return (
-    <div className="p-6 space-y-5 max-w-screen-xl mx-auto">
-      <PageHeaderSubtitle>Schedule, review, and adjust sessions week by week</PageHeaderSubtitle>
-      <PageHeaderActions>
-        <button onClick={notifyTutors}
-          className="flex items-center gap-2 bg-background border border-border text-foreground text-sm font-medium px-4 py-2 rounded-lg hover:bg-muted transition-colors">
-          <BellRing className="w-4 h-4" /> Notify Tutors
-        </button>
-      </PageHeaderActions>
+  // Removals ask first (they can't be undone, and tutors may already have been told).
+  const describeSlot = (slot: RecurringSlot) => `${slot.day} · ${formatTime12h(slot.time)} · ${gradesSummary(slot.grades)}`;
+  const describeGroup = (g: PublishedGroup) => `${g.student} · ${g.date ? dayLabel(g.date) : "Unscheduled"} · ${g.clock}`;
 
-      {/* Week navigation */}
-      <div className="flex items-center justify-between bg-card border border-border rounded-xl px-4 py-3">
-        <button onClick={goToPrevWeek} title="Previous week"
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <div className="flex items-center gap-2.5">
-          <CalendarRange className="w-4 h-4 text-primary" />
-          <span className="text-sm font-semibold text-foreground">Week of {weekLabel}</span>
+  // A small outlined button for a section's add action, like tutor Schedule's.
+  const addBtn = "flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold text-primary border border-primary/40 hover:bg-primary/5 transition-colors";
+  const iconBtn = "w-8 h-8 flex-shrink-0 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors";
+  const deleteBtn = "w-8 h-8 flex-shrink-0 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors";
+  const tutorName = (id: number) => { const t = tutors.find((tu) => tu.id === id); return t ? `${t.firstName} ${t.lastName}` : "Unassigned"; };
+
+  return (
+    <div className="p-6 space-y-6 max-w-screen-xl mx-auto">
+      {/* Week navigation, with Notify tutors (publishing the week) beside it */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1">
+          <button onClick={goToPrevWeek} aria-label="Previous week" className={iconBtn}>
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <h2 className="flex items-center gap-2 px-1 text-sm font-semibold text-foreground">
+            <CalendarRange className="w-4 h-4 text-primary" /> Week of {weekLabel}
+          </h2>
+          <button onClick={goToNextWeek} aria-label="Next week" className={iconBtn}>
+            <ChevronRight className="w-4 h-4" />
+          </button>
           {!isCurrentWeek && (
-            <button onClick={goToThisWeek} className="text-xs font-mono text-primary hover:underline">This Week</button>
+            <button onClick={goToThisWeek} className="ml-1 text-xs font-semibold text-primary hover:underline">This week</button>
           )}
         </div>
-        <button onClick={goToNextWeek} title="Next week"
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-          <ChevronRight className="w-4 h-4" />
+        <button onClick={notifyTutors}
+          className="flex items-center gap-2 bg-primary text-primary-foreground text-sm font-semibold px-3.5 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+          <BellRing className="w-4 h-4" /> Notify tutors
         </button>
       </div>
 
-      {/* Recurring slot templates — assign default tutors here, publish via the Add action */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">Recurring Slots</span>
-          <button onClick={() => setSlotModal({ mode: "add" })}
-            className="flex items-center gap-1.5 text-xs font-mono font-medium text-primary hover:underline">
-            <Plus className="w-3.5 h-3.5" /> Add Slot
+      {/* Recurring slots: the standing weekly groups. Assign tutors here;
+          Notify tutors publishes this week's occurrence of each. One row per
+          slot under its day, wrapping on phones. */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Recurring slots</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Every week, by grade group. Pick the tutors for each.</p>
+          </div>
+          <button onClick={() => setSlotModal({ mode: "add" })} className={addBtn}>
+            <Plus className="w-3.5 h-3.5" /> Add slot
           </button>
         </div>
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
-          <div className="grid grid-cols-[110px_90px_290px_1fr_72px] text-sm">
-            {["Day", "Time", "Grades", "Tutors", ""].map((h) => (
-              <div key={h} className="px-4 py-3 bg-muted/40 border-b border-border text-xs font-mono text-muted-foreground uppercase tracking-wide whitespace-nowrap">{h}</div>
-            ))}
-            {slotsByDay.map(({ day, slots }) => (
-              <div key={day} style={{ display: "contents" }}>
-                <div style={{ gridRow: `span ${slots.length}` }}
-                  className="px-4 py-3 bg-muted/20 border-b border-r border-border flex items-center text-foreground font-mono text-xs whitespace-nowrap">
-                  {day}
-                </div>
-                {slots.map((slot, i) => (
-                  <div key={slot.id} style={{ display: "contents" }}>
-                    <div className={`px-4 py-3 border-b border-border flex items-center text-foreground font-mono text-xs whitespace-nowrap ${i % 2 === 1 ? "bg-muted/10" : ""}`}>
-                      {formatTime12h(slot.time)}
-                    </div>
-                    <div className={`px-4 py-3 border-b border-border flex items-center gap-1.5 ${i % 2 === 1 ? "bg-muted/10" : ""}`}>
-                      {slot.grades.map((g) => (
-                        <span key={g} className="px-2 py-1 rounded-md text-xs font-mono font-medium bg-muted text-foreground border border-border whitespace-nowrap">Grade {g}</span>
+        <div className="border border-border rounded-xl overflow-hidden bg-card divide-y divide-border">
+          {slotsByDay.length === 0 && (
+            <p className="px-5 py-10 text-center text-sm text-muted-foreground">No recurring slots yet. Add one to get started.</p>
+          )}
+          {slotsByDay.map(({ day, slots }) => (
+            <div key={day}>
+              <h3 className="px-5 py-2 bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{day}</h3>
+              <ul className="divide-y divide-border">
+                {slots.map((slot) => (
+                  <li key={slot.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                    <span className="w-20 font-mono text-sm text-foreground">{formatTime12h(slot.time)}</span>
+                    <span className="w-28 text-sm font-medium text-foreground">{gradesSummary(slot.grades)}</span>
+                    <div className="flex flex-1 min-w-[14rem] flex-wrap items-center gap-1.5">
+                      {slot.tutorIds.length === 0 && <span className="text-xs text-amber-700 dark:text-amber-300">No tutor yet</span>}
+                      {slot.tutorIds.map((tid) => (
+                        <span key={tid} className="px-2.5 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary whitespace-nowrap">{tutorName(tid)}</span>
                       ))}
-                    </div>
-                    <div className={`px-4 py-3 border-b border-border flex items-center gap-2 flex-wrap ${i % 2 === 1 ? "bg-muted/10" : ""}`}>
                       <DropdownMenu modal={false}>
                         <DropdownMenuTrigger asChild>
                           <button type="button"
-                            className="flex items-center gap-2 px-3 py-1.5 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 cursor-pointer">
-                            <span className="text-muted-foreground">Select tutors</span>
-                            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:border-foreground/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25">
+                            {slot.tutorIds.length === 0 ? "Pick tutors" : "Change"} <ChevronDown className="w-3 h-3" />
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
@@ -242,129 +245,96 @@ export default function Schedule() {
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      {slot.tutorIds.map((tid) => {
-                        const t = tutors.find((tu) => tu.id === tid);
-                        return t ? (
-                          <span key={tid} className="px-2.5 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary whitespace-nowrap">
-                            {t.firstName} {t.lastName}
-                          </span>
-                        ) : null;
-                      })}
                     </div>
-                    <div className={`px-4 py-3 border-b border-border flex items-center gap-1 ${i % 2 === 1 ? "bg-muted/10" : ""}`}>
-                      <button type="button" onClick={() => setSlotModal({ mode: "edit", slot })} title="Edit slot"
-                        className="w-7 h-7 flex-shrink-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                    <div className="flex items-center gap-1 ml-auto">
+                      <button type="button" onClick={() => setSlotModal({ mode: "edit", slot })} aria-label={`Edit ${describeSlot(slot)}`} title="Edit slot" className={iconBtn}>
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
-                      <button type="button" onClick={() => deleteSlot(slot.id)} title="Delete slot"
-                        className="w-7 h-7 flex-shrink-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors">
+                      <button type="button" onClick={() => setConfirmRemove({ kind: "slot", slot })} aria-label={`Delete ${describeSlot(slot)}`} title="Delete slot" className={deleteBtn}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
-            ))}
-            {slotsByDay.length === 0 && (
-              <div className="col-span-5 px-4 py-8 text-center text-sm text-muted-foreground">No recurring slots yet. Add one to get started.</div>
-            )}
-          </div>
+              </ul>
+            </div>
+          ))}
         </div>
-      </div>
+      </section>
 
-      {/* On-demand sessions — anything added via "Add Session" for the viewed week,
-          as distinct from the standing Recurring Slots above. */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
-            On-Demand Sessions ({publishedGroups.length})
-          </span>
-          <button onClick={() => setModalState({ mode: "add" })}
-            className="flex items-center gap-1.5 text-xs font-mono font-medium text-primary hover:underline">
-            <Plus className="w-3.5 h-3.5" /> Add Session
+      {/* One-off sessions added for the viewed week, as distinct from the
+          standing recurring slots above. */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">This week's sessions <span className="font-mono text-muted-foreground font-normal">({publishedGroups.length})</span></h2>
+            <p className="text-xs text-muted-foreground mt-0.5">One-off and published sessions for the week shown.</p>
+          </div>
+          <button onClick={() => setModalState({ mode: "add" })} className={addBtn}>
+            <Plus className="w-3.5 h-3.5" /> Add session
           </button>
         </div>
         {publishedGroups.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-8 text-center border border-dashed border-border rounded-lg">
-            No sessions added for this week yet.
+          <p className="text-sm text-muted-foreground py-10 text-center border border-dashed border-border rounded-xl">
+            No sessions for this week yet.
           </p>
         ) : (
-          <div className="border border-border rounded-lg overflow-hidden bg-card divide-y divide-border">
+          <div className="border border-border rounded-xl overflow-hidden bg-card divide-y divide-border">
             {publishedGroupsByDay.map(([date, groups]) => (
               <div key={date}>
-                <div className="px-3 py-2 bg-muted/40">
-                  <span className="text-[11px] font-mono font-semibold text-foreground">{date !== "unknown" ? dayLabel(date) : "Unscheduled"}</span>
-                </div>
-                <div className="divide-y divide-border">
+                <h3 className="px-5 py-2 bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {date !== "unknown" ? dayLabel(date) : "Unscheduled"}
+                </h3>
+                <ul className="divide-y divide-border">
                   {groups.map((g) => {
                     const isGroup = g.location === "in-person";
-
-                    if (!isGroup) {
-                      const s = g.sessionsInGroup[0];
-                      const t = tutors.find((tu) => tu.id === s.tutorId);
-                      return (
-                        <div key={g.key} className="flex items-center gap-3 px-3 py-2.5">
-                          <Avatar name={s.student} size={8} />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-foreground truncate">{s.student}</p>
-                            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                              <CourseTag course={s.course} />
-                              <span className="text-[10px] font-mono text-muted-foreground">{t ? `${t.firstName} ${t.lastName}` : "—"}</span>
-                              <span className="text-[10px] font-mono text-muted-foreground">{s.clock}</span>
-                            </div>
-                          </div>
-                          <button type="button" onClick={() => setModalState({ mode: "edit", group: g })} title="Edit session"
-                            className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                    return (
+                      <li key={g.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                        <span className="w-20 font-mono text-sm text-foreground">{g.clock}</span>
+                        <div className="flex-1 min-w-[12rem]">
+                          <p className="text-sm font-medium text-foreground flex items-center gap-2 flex-wrap">
+                            {isGroup && <Users className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />}
+                            {g.student}
+                            <CourseTag course={g.course} />
+                            <span className="text-xs font-normal text-muted-foreground">{isGroup ? "In person" : "Online"}</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {g.sessionsInGroup.map((s) => tutorName(s.tutorId)).join(", ")}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 ml-auto">
+                          <button type="button" onClick={() => setModalState({ mode: "edit", group: g })} aria-label={`Edit ${describeGroup(g)}`} title="Edit session" className={iconBtn}>
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" onClick={() => removeSession(s.id)} title="Remove"
-                            className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors">
+                          <button type="button" onClick={() => setConfirmRemove({ kind: "group", group: g })} aria-label={`Remove ${describeGroup(g)}`} title="Remove" className={deleteBtn}>
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                      );
-                    }
-
-                    return (
-                      <div key={g.key} className="flex items-center gap-3 px-3 py-2.5">
-                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                          <Users className="w-4 h-4 text-primary" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-foreground truncate">{g.student}</p>
-                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                            <CourseTag course={g.course} />
-                            <span className="text-[10px] font-mono text-muted-foreground">{g.clock}</span>
-                            <span className="text-[10px] font-mono text-muted-foreground">· In-Person</span>
-                          </div>
-                          <div className="flex items-center gap-1 mt-2 pl-2 border-l-2 border-border flex-wrap">
-                            {g.sessionsInGroup.map((s, i) => {
-                              const t = tutors.find((tu) => tu.id === s.tutorId);
-                              return (
-                                <span key={s.id} className="text-xs text-foreground">
-                                  {t ? `${t.firstName} ${t.lastName}` : "—"}{i < g.sessionsInGroup.length - 1 ? "," : ""}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        <button type="button" onClick={() => setModalState({ mode: "edit", group: g })} title="Edit session"
-                          className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" onClick={() => removeSessions(g.sessionsInGroup.map((s) => s.id))} title="Remove"
-                          className="w-8 h-8 flex-shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
+
+      <ConfirmDialog
+        open={!!confirmRemove}
+        onOpenChange={(open) => { if (!open) setConfirmRemove(null); }}
+        title={confirmRemove?.kind === "slot" ? "Delete this recurring slot?" : "Remove this session?"}
+        description={confirmRemove ? (confirmRemove.kind === "slot" ? describeSlot(confirmRemove.slot) : describeGroup(confirmRemove.group)) : undefined}
+        body={confirmRemove?.kind === "slot"
+          ? "It stops repeating every week. Sessions already published for it stay on tutors' schedules."
+          : "It comes off the tutors' and students' schedules. This can't be undone."}
+        confirmLabel={confirmRemove?.kind === "slot" ? "Delete slot" : "Remove session"}
+        onConfirm={() => {
+          if (!confirmRemove) return;
+          if (confirmRemove.kind === "slot") deleteSlot(confirmRemove.slot.id);
+          else removeSessions(confirmRemove.group.sessionsInGroup.map((s) => s.id));
+        }}
+      />
 
       {slotModal && (
         <RecurringSlotModal
@@ -388,7 +358,7 @@ export default function Schedule() {
       )}
 
       {toast && (
-        <div className="fixed top-4 right-4 z-50 bg-foreground text-background text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg">
+        <div role="status" className="fixed bottom-4 right-4 z-50 bg-foreground text-background text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg">
           {toast}
         </div>
       )}

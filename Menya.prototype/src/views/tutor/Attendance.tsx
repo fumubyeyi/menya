@@ -13,7 +13,7 @@ import { useSessionTopics, type SessionTopic } from "../../hooks/useSessionTopic
 import { attendanceRate, getTutorById, CURRENT_TUTOR_ID } from "../../data";
 import {
   parseGroupLabel, gradesSummary, attendanceForSession, rosterForSession, sessionGroupLabel, sameGrades,
-  sessionFieldsForSlot, formatTime12h, shortDate, weekdayName,
+  sessionFieldsForSlot, formatTime12h, shortDate, weekdayName, rateCls,
 } from "../../lib/constants";
 import type { Session, AttendanceMark, AttendanceEntry, AttendanceSession, Student, Tutor } from "../../types";
 import { clockMinutes, sessionDayISO } from "../../lib/sessionOrder";
@@ -25,12 +25,6 @@ type Mode = "in-person" | "online";
 // Marks and notes being edited for one session. Kept on the page (not in the
 // card), so they survive closing the card and switching tabs until saved.
 type Draft = { marks: Record<number, AttendanceMark>; notes: Record<number, string> };
-
-function rateCls(rate: number) {
-  if (rate >= 90) return "text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-200";
-  if (rate >= 75) return "text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200";
-  return "text-red-700 bg-red-50 dark:bg-red-950/50 dark:text-red-200";
-}
 
 // "Mon, Nov 30" from a yyyy-mm-dd date.
 const fmtDay = (iso: string) => `${weekdayName(iso)}, ${shortDate(iso)}`;

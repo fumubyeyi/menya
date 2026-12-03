@@ -5,7 +5,7 @@ import {
   ChevronDown, WandSparkles,
 } from "lucide-react";
 import CourseTag from "../../components/CourseTag";
-import FilterSelect from "../../components/tutor/FilterSelect";
+import FilterSelect from "../../components/FilterSelect";
 import LibraryChat, { answer, emptyChat, rosterNameInPrompt, type ChatState } from "../../components/tutor/LibraryChat";
 import LibraryTable, { LIBRARY_PAGE_SIZE } from "../../components/tutor/LibraryTable";
 import type { PaginationState, SortingState } from "@tanstack/react-table";

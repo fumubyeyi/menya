@@ -1,17 +1,19 @@
-import { Fragment, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { Search, UserPlus, ChevronRight, ChevronDown, Upload } from "lucide-react";
-import Avatar from "../../components/Avatar";
-import ProgressRing from "../../components/ProgressRing";
+import { Flame, UserPlus, Upload, X } from "lucide-react";
+import {
+  createColumnHelper, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable,
+  type FilterFn, type SortingState,
+} from "@tanstack/react-table";
 import AddStudentModal from "../../components/AddStudentModal";
 import ImportModal, { type ImportColumn } from "../../components/ImportModal";
+import FilterSelect from "../../components/FilterSelect";
+import SortableTable, { SearchBox, Toolbar } from "../../components/SortableTable";
 import { useStudents } from "../../context/StudentsContext";
-import { useCurriculum } from "../../context/CurriculumContext";
-import { useAuth } from "../../context/AuthContext";
-import { statusMeta, courseCompletion, studentStatus } from "../../lib/constants";
+import { statusMeta, studentStatus } from "../../lib/constants";
 import { getEnrolledCourses } from "../../hooks/useEnrollment";
+import { studentCourseDetail } from "../../data";
 import type { Student, StudentStatus } from "../../types";
-import { PageHeaderSubtitle, PageHeaderActions } from "../../context/PageHeaderContext";
 
 interface StudentImportRow {
   name: string;
@@ -29,200 +31,171 @@ const STUDENT_IMPORT_COLUMNS: ImportColumn<StudentImportRow>[] = [
   { key: "courses", label: "Courses", required: true, aliases: ["course", "enrolled courses"], parse: splitList },
 ];
 
-const STATUS_OPTIONS: { value: string; label: string }[] = [
-  { value: "all",           label: "All Statuses"   },
-  { value: "exceeding",     label: "Exceeding"      },
-  { value: "on-track",      label: "On Track"       },
-  { value: "needs-support", label: "Needs Support"  },
-  { value: "at-risk",       label: "At Risk"        },
-];
+// Status order for sorting: the students who need a look first.
+const STATUS_RANK: Record<StudentStatus, number> = { "at-risk": 0, "needs-support": 1, "on-track": 2, exceeding: 3 };
 
+type Row = { student: Student; courses: { course: string; score?: number }[] };
+
+const equals: FilterFn<Row> = (row, id, value) => !value || String(row.getValue(id)) === String(value);
+const hasCourse: FilterFn<Row> = (row, _id, value) => !value || row.original.courses.some((c) => c.course === value);
+const nameIncludes: FilterFn<Row> = (row, _id, value: string) =>
+  !value || row.original.student.name.toLowerCase().includes(value.trim().toLowerCase());
+
+const col = createColumnHelper<Row>();
+
+// The whole roster as one table, like tutor My Students: search and filters
+// above, click a heading to sort, click a row to open the student's profile.
 export default function Students() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const isAdmin = !!user?.isAdmin;
   const { students, addStudents } = useStudents();
-  const { courses } = useCurriculum();
-  const [query, setQuery]   = useState("");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
-  // Accordion, not independent toggles — only one student's course table is
-  // open at a time, starting with the first row so the page doesn't open
-  // fully collapsed.
-  const [expandedId, setExpandedId] = useState<number | null>(() => students[0]?.id ?? null);
-  const toggleStudent = (id: number) => {
-    setExpandedId((prev) => (prev === id ? null : id));
-  };
 
-  // Status lives in the URL (?status=at-risk) rather than local state so links
-  // from elsewhere (e.g. the Program Dashboard's outcome pie chart) can land
-  // here pre-filtered, and the filter survives back/forward navigation.
+  // Status lives in the URL (?status=at-risk) so links from elsewhere (the
+  // Dashboard's outcome chart) land here pre-filtered, and back/forward keep it.
   const [searchParams, setSearchParams] = useSearchParams();
-  const statusParam = searchParams.get("status");
-  const status = STATUS_OPTIONS.some((o) => o.value === statusParam) ? statusParam! : "all";
-  const setStatus = (value: string) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (value === "all") next.delete("status");
-      else next.set("status", value);
-      return next;
-    });
-  };
+  const statusParam = searchParams.get("status") ?? "";
+  const status = statusParam in STATUS_RANK ? statusParam : "";
+  const setStatus = (value: string) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (value) next.set("status", value); else next.delete("status");
+    return next;
+  }, { replace: true });
 
-  const filtered = students.filter((s) => {
-    const matchName    = s.name.toLowerCase().includes(query.toLowerCase());
-    const matchStatus  = status === "all" || s.status === status;
-    return matchName && matchStatus;
+  // Pre-sorted by name so ties in any sort read A–Z.
+  const data = useMemo<Row[]>(() => students
+    .map((student) => {
+      const scores = studentCourseDetail[student.id] ?? [];
+      const courses = getEnrolledCourses(student.id, student.courses)
+        .map((course) => ({ course, score: scores.find((d) => d.course === course)?.score }));
+      return { student, courses };
+    })
+    .sort((a, b) => a.student.name.localeCompare(b.student.name)), [students]);
+
+  const columns = useMemo(() => [
+    col.accessor((r) => r.student.name, {
+      id: "name", header: "Name", filterFn: nameIncludes, sortDescFirst: false,
+      cell: (c) => <span className="font-medium text-foreground">{c.getValue()}</span>,
+    }),
+    col.accessor((r) => r.student.grade, {
+      id: "grade", header: "Grade", filterFn: equals, sortDescFirst: false,
+      cell: (c) => <span className="text-xs font-mono text-foreground">{c.getValue()}</span>,
+    }),
+    col.accessor((r) => r.student.status, {
+      id: "status", header: "Status", sortDescFirst: false,
+      sortingFn: (a, b) => STATUS_RANK[a.original.student.status] - STATUS_RANK[b.original.student.status],
+      cell: (c) => {
+        const meta = statusMeta[c.getValue()];
+        return <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold whitespace-nowrap ${meta.cls}`}>{meta.label}</span>;
+      },
+    }),
+    col.accessor((r) => r.student.progress, {
+      id: "progress", header: "Progress", sortDescFirst: true,
+      cell: (c) => (
+        <div className="flex items-center gap-2">
+          <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
+            <div className="h-full rounded-full bg-brand-amber" style={{ width: `${c.getValue()}%` }} />
+          </div>
+          <span className="text-xs font-mono text-foreground">{c.getValue()}%</span>
+        </div>
+      ),
+    }),
+    col.accessor((r) => r.courses.map((c) => c.course).join(", "), {
+      id: "courses", header: "Courses", filterFn: hasCourse, enableSorting: false,
+      cell: ({ row }) => row.original.courses.length === 0
+        ? <span className="text-xs text-muted-foreground">None</span>
+        : (
+          <ul className="space-y-0.5">
+            {row.original.courses.map((c) => (
+              <li key={c.course} className="text-xs text-foreground whitespace-nowrap">
+                {c.course}{c.score !== undefined && <span className="font-mono text-muted-foreground"> {c.score}%</span>}
+              </li>
+            ))}
+          </ul>
+        ),
+    }),
+    col.accessor((r) => r.student.streak, {
+      id: "streak", header: "Streak", sortDescFirst: true,
+      cell: (c) => (
+        <span className="flex items-center gap-1 text-xs font-mono text-foreground whitespace-nowrap">
+          <Flame className={`w-3.5 h-3.5 ${c.getValue() > 0 ? "text-brand-amber" : "text-muted-foreground"}`} />
+          {c.getValue()}d
+        </span>
+      ),
+    }),
+    col.accessor((r) => r.student.sessions, {
+      id: "sessions", header: "Sessions", sortDescFirst: true,
+      cell: (c) => <span className="text-xs font-mono text-foreground">{c.getValue()}</span>,
+    }),
+  ], []);
+
+  // Needs-attention first by default.
+  const [sorting, setSorting] = useState<SortingState>([{ id: "status", desc: false }]);
+  const [name, setName] = useState("");
+  const [grade, setGrade] = useState("");
+  const [course, setCourse] = useState("");
+  // Status is applied here rather than as a column filter, so the URL stays the one source.
+  const rows = useMemo(() => (status ? data.filter((r) => r.student.status === status) : data), [data, status]);
+  const columnFilters = useMemo(() => [
+    ...(name ? [{ id: "name", value: name }] : []),
+    ...(grade ? [{ id: "grade", value: grade }] : []),
+    ...(course ? [{ id: "courses", value: course }] : []),
+  ], [name, grade, course]);
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    state: { sorting, columnFilters },
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    enableSortingRemoval: false,
   });
 
+  const filtering = !!(status || name || grade || course);
+  const clearFilters = () => { setName(""); setGrade(""); setCourse(""); setStatus(""); };
+  const shown = table.getRowModel().rows.length;
+  const grades = [...new Set(data.map((r) => r.student.grade))].sort((a, b) => a - b);
+  const allCourses = [...new Set(data.flatMap((r) => r.courses.map((c) => c.course)))].sort();
 
   return (
-    <div className="p-6 space-y-5 max-w-screen-xl mx-auto">
-      <PageHeaderSubtitle>{students.length} students enrolled</PageHeaderSubtitle>
-      <PageHeaderActions>
+    <div className="p-6 space-y-4 max-w-screen-xl mx-auto">
+      <Toolbar>
+        <SearchBox label="Search students" placeholder="Search by name" value={name} onChange={setName} />
+        <FilterSelect label="Status" value={status} onChange={setStatus} allLabel="All statuses"
+          options={(Object.keys(STATUS_RANK) as StudentStatus[]).map((st) => ({ value: st, label: statusMeta[st].label }))} />
+        <FilterSelect label="Grade" value={grade} onChange={setGrade} allLabel="All grades"
+          options={grades.map((g) => ({ value: String(g), label: `Grade ${g}` }))} />
+        <FilterSelect label="Course" value={course} onChange={setCourse} allLabel="All courses"
+          options={allCourses.map((c) => ({ value: c, label: c }))} />
+        {filtering && (
+          <button type="button" onClick={clearFilters} className="flex items-center gap-1 px-2 py-2 text-xs font-semibold text-primary hover:underline">
+            <X className="w-3.5 h-3.5" /> Clear
+          </button>
+        )}
+        <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
+          {filtering ? `${shown} of ${data.length} students` : `${data.length} student${data.length === 1 ? "" : "s"}`}
+        </p>
         <button onClick={() => setImporting(true)}
-          className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-4 py-2 rounded-lg hover:bg-muted transition-colors">
-          <Upload className="w-4 h-4" />
-          Import from Excel
+          className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
+          <Upload className="w-4 h-4" /> Import
         </button>
         <button onClick={() => setAdding(true)}
-          className="flex items-center gap-2 bg-primary text-primary-foreground text-sm font-medium px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">
-          <UserPlus className="w-4 h-4" />
-          Add Student
+          className="flex items-center gap-2 bg-primary text-primary-foreground text-sm font-semibold px-3.5 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+          <UserPlus className="w-4 h-4" /> Add student
         </button>
-      </PageHeaderActions>
+      </Toolbar>
 
-      {/* Filters */}
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search students…"
-            className="w-full pl-9 pr-4 py-2 text-sm bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
-        </div>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-        >
-          {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
-
-      {/* Roster, grouped by student — each row expands to the courses that
-          student is enrolled in. The chevron toggles that; clicking the rest
-          of the row still opens the student's profile, same as before. */}
-      {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-2">
-          <Search className="w-8 h-8 opacity-40" />
-          <p className="text-sm">No students match your filters.</p>
-        </div>
-      ) : (
-        <div className="bg-card border border-border rounded-xl overflow-hidden overflow-x-auto">
-          <table className="w-full text-sm min-w-[640px] table-fixed">
-            <colgroup>
-              <col className="w-[18%]" />
-              <col className="w-[18%]" />
-              <col className="w-[18%]" />
-              <col className="w-[18%]" />
-              <col className="w-[18%]" />
-              <col />
-            </colgroup>
-            <thead>
-              <tr className="text-[11px] font-mono text-muted-foreground uppercase tracking-wide bg-muted/40 border-b border-border">
-                <th className="text-left py-2 pl-4 pr-2">Student</th>
-                <th className="text-left py-2 px-2">Grade</th>
-                <th className="text-left py-2 px-2">Status</th>
-                <th className="text-left py-2 px-2">Progress</th>
-                <th className="text-left py-2 px-2 whitespace-nowrap">Activity</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filtered.map((s: Student) => {
-                const meta = statusMeta[s.status as StudentStatus];
-                const isCollapsed = expandedId !== s.id;
-                const enrolledCourses = getEnrolledCourses(s.id, s.courses);
-                return (
-                  <Fragment key={s.id}>
-                    <tr
-                      onClick={() => navigate(`/program/students/${s.id}`)}
-                      className="cursor-pointer hover:bg-muted/30 transition-colors group"
-                    >
-                      <td className="py-2 pl-2 pr-2">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); toggleStudent(s.id); }}
-                            className="p-0.5 rounded hover:bg-muted flex-shrink-0"
-                          >
-                            {isCollapsed ? <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
-                          </button>
-                          <Avatar name={s.name} size={8} />
-                          <span className="font-medium text-foreground">{s.name}</span>
-                        </div>
-                      </td>
-                      <td className="py-2 px-2 text-muted-foreground">{s.grade}</td>
-                      <td className="py-2 px-2">
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono inline-flex items-center gap-1 ${meta.cls}`}>
-                          <meta.Icon className="w-3 h-3" />
-                          {meta.label}
-                        </span>
-                      </td>
-                      <td className="py-2 px-2">
-                        <ProgressRing value={s.progress} size={32} />
-                      </td>
-                      <td className="py-2 px-2 text-xs text-muted-foreground font-mono whitespace-nowrap">{s.sessions} sessions · {s.streak}d streak</td>
-                      <td className="py-2 pr-4">
-                        <ChevronRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                      </td>
-                    </tr>
-                    {!isCollapsed && (
-                      <tr className="bg-muted/10">
-                        <td colSpan={6} className="pl-11 pr-4 py-2">
-                          <table className="w-full text-xs table-fixed">
-                            <colgroup>
-                              <col className="w-1/2" />
-                              <col className="w-1/2" />
-                            </colgroup>
-                            <thead>
-                              <tr className="text-[10px] font-mono uppercase tracking-wide text-muted-foreground">
-                                <th className="text-left font-normal py-1 pr-2 whitespace-nowrap">Enrolled Course</th>
-                                <th className="text-left font-normal py-1">Completion Rate</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {enrolledCourses.map((course) => {
-                                const pct = courseCompletion(courses, course);
-                                return (
-                                  <tr key={course} className="border-t border-border/60">
-                                    <td className="py-1.5 pr-2 text-foreground font-mono whitespace-nowrap">{course}</td>
-                                    <td className="py-1.5">
-                                      <div className="flex items-center gap-2">
-                                        <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                                          <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: "#F0981E" }} />
-                                        </div>
-                                        <span className="text-muted-foreground font-mono tabular-nums w-8 text-right shrink-0">{pct}%</span>
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <SortableTable
+        table={table}
+        minWidth="52rem"
+        onRowClick={(row) => navigate(`/program/students/${row.original.student.id}`)}
+        rowLabel={(row) => `Open ${row.original.student.name}`}
+        empty={filtering
+          ? <>No students match these filters. <button type="button" onClick={clearFilters} className="font-semibold text-primary hover:underline">Clear filters</button></>
+          : "No students yet. Add one, or import a spreadsheet."}
+      />
 
       {adding && <AddStudentModal onClose={() => setAdding(false)} />}
       {importing && (

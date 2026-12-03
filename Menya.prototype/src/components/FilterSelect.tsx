@@ -1,6 +1,6 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../app/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../app/components/ui/select";
 
-// Radix dropdown used for table filters (My Students, Curriculum). "" means
+// Radix dropdown used for table filters (My Students, Curriculum, and the Program tables). "" means
 // "all", shown with allLabel.
 export default function FilterSelect({ label, value, onChange, allLabel, options }: {
   label: string; value: string; onChange: (value: string) => void; allLabel: string;

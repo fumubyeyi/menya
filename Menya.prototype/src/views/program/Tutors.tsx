@@ -1,15 +1,20 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { Search, UserPlus, CalendarRange, Clock, Upload } from "lucide-react";
-import Avatar from "../../components/Avatar";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { UserPlus, Upload, X } from "lucide-react";
+import {
+  createColumnHelper, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable,
+  type FilterFn, type SortingState,
+} from "@tanstack/react-table";
 import CourseTag from "../../components/CourseTag";
 import AddTutorModal from "../../components/AddTutorModal";
 import ImportModal, { type ImportColumn } from "../../components/ImportModal";
+import FilterSelect from "../../components/FilterSelect";
+import SortableTable, { SearchBox, Toolbar } from "../../components/SortableTable";
 import { useTutors } from "../../context/TutorsContext";
 import { useSessions } from "../../context/SessionsContext";
 import { useRecurringSlots } from "../../context/RecurringSlotsContext";
-import { PageHeaderSubtitle, PageHeaderActions } from "../../context/PageHeaderContext";
-import { bySessionStart } from "../../lib/sessionOrder";
+import { ALL_COURSES, PREFERENCE_DAYS, TUTOR_GRADES } from "../../lib/constants";
+import type { Tutor } from "../../types";
 
 // Mon-first ordering for a tutor's recurring days, so "Mon, Wed" never renders "Wed, Mon".
 const WEEKDAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -32,82 +37,136 @@ const TUTOR_IMPORT_COLUMNS: ImportColumn<TutorImportRow>[] = [
   { key: "description", label: "Description", aliases: ["bio", "notes"] },
 ];
 
+type Row = { tutor: Tutor; name: string; days: string[]; sessions: number };
+
+const nameIncludes: FilterFn<Row> = (row, _id, value: string) => !value || row.original.name.toLowerCase().includes(value.trim().toLowerCase());
+const teachesCourse: FilterFn<Row> = (row, _id, value) => !value || row.original.tutor.courses.includes(value);
+const teachesGrade: FilterFn<Row> = (row, _id, value) => !value || row.original.tutor.grades.includes(Number(value));
+const worksDay: FilterFn<Row> = (row, _id, value) => !value || row.original.days.includes(value);
+
+const gradeRange = (grades: number[]) => grades.length === 0 ? "None" : `${Math.min(...grades)}–${Math.max(...grades)}`;
+
+const col = createColumnHelper<Row>();
+
+// Tutor directory as one table, like Students: search and filters above,
+// click a heading to sort, click a row to open the tutor.
 export default function Tutors() {
   const navigate = useNavigate();
   const { tutors, addTutors } = useTutors();
   const { sessions } = useSessions();
   const { recurringSlots } = useRecurringSlots();
-  const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
 
-  const filtered = tutors.filter((t) => `${t.firstName} ${t.lastName}`.toLowerCase().includes(query.toLowerCase()));
+  const data = useMemo<Row[]>(() => tutors
+    .map((tutor) => ({
+      tutor,
+      name: `${tutor.firstName} ${tutor.lastName}`,
+      // Days = the recurring weekly slots this tutor is assigned to on Program > Schedule.
+      days: Array.from(new Set(recurringSlots.filter((s) => s.tutorIds.includes(tutor.id)).map((s) => s.day)))
+        .sort((a, b) => WEEKDAY_ORDER.indexOf(a) - WEEKDAY_ORDER.indexOf(b)),
+      sessions: sessions.filter((s) => s.tutorId === tutor.id).length,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name)), [tutors, sessions, recurringSlots]);
+
+  const columns = useMemo(() => [
+    col.accessor("name", {
+      header: "Name", filterFn: nameIncludes, sortDescFirst: false,
+      cell: ({ row }) => (
+        <div className="min-w-0">
+          <p className="font-medium text-foreground">{row.original.name}</p>
+          {row.original.tutor.profession && <p className="text-xs text-muted-foreground">{row.original.tutor.profession}</p>}
+        </div>
+      ),
+    }),
+    col.accessor((r) => Math.min(...r.tutor.grades), {
+      id: "grades", header: "Grades", filterFn: teachesGrade, sortDescFirst: false,
+      cell: ({ row }) => <span className="text-xs font-mono text-foreground whitespace-nowrap">{gradeRange(row.original.tutor.grades)}</span>,
+    }),
+    col.accessor((r) => r.tutor.courses.join(", "), {
+      id: "courses", header: "Courses", filterFn: teachesCourse, enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex flex-wrap gap-1">
+          {row.original.tutor.courses.map((c) => <CourseTag key={c} course={c} />)}
+        </div>
+      ),
+    }),
+    col.accessor((r) => r.days.join(", "), {
+      id: "days", header: "Days", filterFn: worksDay, enableSorting: false,
+      cell: ({ row }) => row.original.days.length > 0
+        ? <span className="text-xs text-foreground whitespace-nowrap">{row.original.days.map((d) => d.slice(0, 3)).join(", ")}</span>
+        : <span className="text-xs text-muted-foreground whitespace-nowrap">Not on a slot</span>,
+    }),
+    col.accessor("sessions", {
+      header: "Sessions", sortDescFirst: true,
+      cell: (c) => <span className="text-xs font-mono text-foreground">{c.getValue()}</span>,
+    }),
+  ], []);
+
+  const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
+  const [name, setName] = useState("");
+  const [course, setCourse] = useState("");
+  const [grade, setGrade] = useState("");
+  const [day, setDay] = useState("");
+  const columnFilters = useMemo(() => [
+    ...(name ? [{ id: "name", value: name }] : []),
+    ...(course ? [{ id: "courses", value: course }] : []),
+    ...(grade ? [{ id: "grades", value: grade }] : []),
+    ...(day ? [{ id: "days", value: day }] : []),
+  ], [name, course, grade, day]);
+
+  const table = useReactTable({
+    data,
+    columns,
+    state: { sorting, columnFilters },
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    enableSortingRemoval: false,
+  });
+
+  const filtering = !!(name || course || grade || day);
+  const clearFilters = () => { setName(""); setCourse(""); setGrade(""); setDay(""); };
+  const shown = table.getRowModel().rows.length;
 
   return (
-    <div className="p-6 space-y-5 max-w-screen-xl mx-auto">
-      <PageHeaderSubtitle>{tutors.length} tutors on the roster</PageHeaderSubtitle>
-      <PageHeaderActions>
+    <div className="p-6 space-y-4 max-w-screen-xl mx-auto">
+      <Toolbar>
+        <SearchBox label="Search tutors" placeholder="Search by name" value={name} onChange={setName} />
+        <FilterSelect label="Course" value={course} onChange={setCourse} allLabel="All courses"
+          options={ALL_COURSES.map((c) => ({ value: c, label: c }))} />
+        <FilterSelect label="Grade" value={grade} onChange={setGrade} allLabel="All grades"
+          options={TUTOR_GRADES.map((g) => ({ value: String(g), label: `Grade ${g}` }))} />
+        <FilterSelect label="Day" value={day} onChange={setDay} allLabel="Any day"
+          options={PREFERENCE_DAYS.map((d) => ({ value: d, label: d }))} />
+        {filtering && (
+          <button type="button" onClick={clearFilters} className="flex items-center gap-1 px-2 py-2 text-xs font-semibold text-primary hover:underline">
+            <X className="w-3.5 h-3.5" /> Clear
+          </button>
+        )}
+        <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
+          {filtering ? `${shown} of ${data.length} tutors` : `${data.length} tutor${data.length === 1 ? "" : "s"}`}
+        </p>
         <button onClick={() => setImporting(true)}
-          className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-4 py-2 rounded-lg hover:bg-muted transition-colors">
-          <Upload className="w-4 h-4" /> Import from Excel
+          className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
+          <Upload className="w-4 h-4" /> Import
         </button>
         <button onClick={() => setAdding(true)}
-          className="flex items-center gap-2 bg-primary text-primary-foreground text-sm font-medium px-4 py-2 rounded-lg hover:opacity-90 transition-opacity">
-          <UserPlus className="w-4 h-4" /> Add Tutor
+          className="flex items-center gap-2 bg-primary text-primary-foreground text-sm font-semibold px-3.5 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+          <UserPlus className="w-4 h-4" /> Add tutor
         </button>
-      </PageHeaderActions>
+      </Toolbar>
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search tutors…"
-          className="w-full pl-9 pr-4 py-2 text-sm bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-        />
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-2">
-          <Search className="w-8 h-8 opacity-40" />
-          <p className="text-sm">No tutors match your search.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((t) => {
-            const upcoming = sessions.filter((s) => s.tutorId === t.id).sort(bySessionStart);
-            // Preferred days = the recurring weekly slots this tutor is actually
-            // assigned to on Program > Schedule, deduped and ordered Mon-first.
-            const preferredDays = Array.from(
-              new Set(recurringSlots.filter((s) => s.tutorIds.includes(t.id)).map((s) => s.day))
-            ).sort((a, b) => WEEKDAY_ORDER.indexOf(a) - WEEKDAY_ORDER.indexOf(b));
-            return (
-              <div key={t.id} onClick={() => navigate(`/program/tutors/${t.id}`)}
-                className="bg-card border border-border rounded-xl p-4 flex flex-col gap-3 cursor-pointer hover:border-primary/30 transition-colors">
-                <div className="flex items-center gap-3">
-                  <Avatar name={`${t.firstName} ${t.lastName}`} size={10} />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground leading-tight truncate">{t.firstName} {t.lastName}</p>
-                    <p className="text-[11px] font-mono text-muted-foreground flex items-center gap-1">
-                      <CalendarRange className="w-3 h-3 flex-shrink-0" />
-                      {preferredDays.length > 0 ? preferredDays.map((d) => d.slice(0, 3)).join(", ") : "No preferred days"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-mono text-muted-foreground">Grades {Math.min(...t.grades)}–{Math.max(...t.grades)}</span>
-                  <span className="text-border">·</span>
-                  {t.courses.map((c) => <CourseTag key={c} course={c} />)}
-                </div>
-
-                {t.description && <p className="text-xs text-muted-foreground leading-snug">{t.description}</p>}
-
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <SortableTable
+        table={table}
+        minWidth="44rem"
+        onRowClick={(row) => navigate(`/program/tutors/${row.original.tutor.id}`)}
+        rowLabel={(row) => `Open ${row.original.name}`}
+        empty={filtering
+          ? <>No tutors match these filters. <button type="button" onClick={clearFilters} className="font-semibold text-primary hover:underline">Clear filters</button></>
+          : "No tutors yet. Add one, or import a spreadsheet."}
+      />
 
       {adding && <AddTutorModal onClose={() => setAdding(false)} />}
       {importing && (

@@ -67,8 +67,10 @@ export const router = createBrowserRouter([
               { path: "students",       Component: ProgramStudents   },
               { path: "students/:id",   Component: StudentDetail     },
               { path: "curriculum",     Component: ProgramCurriculum },
-              { path: "sessions",       Component: ProgramSessions   },
-              { path: "attendance",     element: <Navigate to="../sessions" replace /> },
+              // Attendance is two pages, In-person and Online (a menu in the top bar)
+              { path: "attendance",       element: <Navigate to="in-person" replace /> },
+              { path: "attendance/:mode", Component: ProgramSessions   },
+              { path: "sessions",         element: <Navigate to="../attendance/in-person" replace /> },
               { path: "schedule",       Component: ProgramSchedule   },
               { path: "tutors",         Component: ProgramTutors     },
               { path: "tutors/:id",     Component: TutorDetail       },
