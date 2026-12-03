@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
 import { UserPlus, Upload, X } from "lucide-react";
 import {
   createColumnHelper, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
@@ -9,7 +8,8 @@ import CourseTag from "../../components/CourseTag";
 import AddTutorModal from "../../components/AddTutorModal";
 import ImportModal, { type ImportColumn } from "../../components/ImportModal";
 import FilterSelect from "../../components/FilterSelect";
-import SortableTable, { SearchBox, Toolbar } from "../../components/SortableTable";
+import SortableTable, { RowActions, SearchBox, Toolbar } from "../../components/SortableTable";
+import ConfirmDialog from "../../components/ConfirmDialog";
 import { useTutors } from "../../context/TutorsContext";
 import { useSessions } from "../../context/SessionsContext";
 import { useRecurringSlots } from "../../context/RecurringSlotsContext";
@@ -49,12 +49,19 @@ const gradeRange = (grades: number[]) => grades.length === 0 ? "None" : `${Math.
 const col = createColumnHelper<Row>();
 
 // Tutor directory as one table, like Students: search and filters above,
-// click a heading to sort, click a row to open the tutor.
+// click a heading to sort; Open in a row's Actions goes to the tutor.
 export default function Tutors() {
-  const navigate = useNavigate();
-  const { tutors, addTutors } = useTutors();
+  const { tutors, addTutors, removeTutor } = useTutors();
+  const [deleting, setDeleting] = useState<Tutor | null>(null);
+  const [editingTutor, setEditingTutor] = useState<Tutor | null>(null);
   const { sessions } = useSessions();
-  const { recurringSlots } = useRecurringSlots();
+  const { recurringSlots, toggleSlotTutor } = useRecurringSlots();
+  // Deleting a tutor also takes them off their recurring slots, so Schedule
+  // doesn't keep assigning someone who's gone.
+  const deleteTutor = (tutor: Tutor) => {
+    recurringSlots.filter((s) => s.tutorIds.includes(tutor.id)).forEach((s) => toggleSlotTutor(s.id, tutor.id));
+    removeTutor(tutor.id);
+  };
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
 
@@ -108,6 +115,16 @@ export default function Tutors() {
     col.accessor("sessions", {
       header: "Sessions", sortDescFirst: true,
       cell: (c) => <span className="text-xs font-mono text-foreground">{c.getValue()}</span>,
+    }),
+    // Open goes to the profile, Edit opens the tutor dialog, Delete asks first.
+    col.display({
+      id: "actions", header: "Actions", enableSorting: false,
+      cell: ({ row }) => (
+        <RowActions name={row.original.name}
+          openTo={`/program/tutors/${row.original.tutor.id}`}
+          onEdit={() => setEditingTutor(row.original.tutor)}
+          onDelete={() => setDeleting(row.original.tutor)} />
+      ),
     }),
   ], []);
 
@@ -174,8 +191,6 @@ export default function Tutors() {
       <SortableTable
         table={table}
         minWidth="52rem"
-        onRowClick={(row) => navigate(`/program/tutors/${row.original.tutor.id}`)}
-        rowLabel={(row) => `Open ${row.original.name}`}
         paged
         itemLabel="tutors"
         empty={filtering
@@ -183,7 +198,19 @@ export default function Tutors() {
           : "No tutors yet. Add one, or import a spreadsheet."}
       />
 
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => { if (!open) setDeleting(null); }}
+        title="Delete this tutor?"
+        description={deleting ? `${deleting.firstName} ${deleting.lastName}${deleting.profession ? ` · ${deleting.profession}` : ""}` : undefined}
+        body="They leave the directory and come off any recurring slots. Sessions they already ran stay in the records. This can't be undone."
+        confirmLabel="Delete tutor"
+        cancelLabel="Keep tutor"
+        onConfirm={() => { if (deleting) deleteTutor(deleting); }}
+      />
+
       {adding && <AddTutorModal onClose={() => setAdding(false)} />}
+      {editingTutor && <AddTutorModal tutor={editingTutor} onClose={() => setEditingTutor(null)} />}
       {importing && (
         <ImportModal<TutorImportRow>
           title="Import Tutors"

@@ -170,7 +170,9 @@ export default function Schedule() {
   // A small outlined button for a section's add action, like tutor Schedule's.
   const addBtn = "flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold text-primary border border-primary/40 hover:bg-primary/5 transition-colors";
   const iconBtn = "w-8 h-8 flex-shrink-0 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors";
-  const deleteBtn = "w-8 h-8 flex-shrink-0 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors";
+  // Edit and Delete are coloured so they stand out (as in the Students and Tutors tables).
+  const editBtn = "w-8 h-8 flex-shrink-0 inline-flex items-center justify-center rounded-lg text-primary hover:bg-primary/10 transition-colors";
+  const deleteBtn = "w-8 h-8 flex-shrink-0 inline-flex items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50 transition-colors";
   const tutorName = (id: number) => { const t = tutors.find((tu) => tu.id === id); return t ? `${t.firstName} ${t.lastName}` : "Unassigned"; };
 
   return (
@@ -247,7 +249,7 @@ export default function Schedule() {
                       </DropdownMenu>
                     </div>
                     <div className="flex items-center gap-1 ml-auto">
-                      <button type="button" onClick={() => setSlotModal({ mode: "edit", slot })} aria-label={`Edit ${describeSlot(slot)}`} title="Edit slot" className={iconBtn}>
+                      <button type="button" onClick={() => setSlotModal({ mode: "edit", slot })} aria-label={`Edit ${describeSlot(slot)}`} title="Edit slot" className={editBtn}>
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button type="button" onClick={() => setConfirmRemove({ kind: "slot", slot })} aria-label={`Delete ${describeSlot(slot)}`} title="Delete slot" className={deleteBtn}>
@@ -303,7 +305,7 @@ export default function Schedule() {
                           </p>
                         </div>
                         <div className="flex items-center gap-1 ml-auto">
-                          <button type="button" onClick={() => setModalState({ mode: "edit", group: g })} aria-label={`Edit ${describeGroup(g)}`} title="Edit session" className={iconBtn}>
+                          <button type="button" onClick={() => setModalState({ mode: "edit", group: g })} aria-label={`Edit ${describeGroup(g)}`} title="Edit session" className={editBtn}>
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button type="button" onClick={() => setConfirmRemove({ kind: "group", group: g })} aria-label={`Remove ${describeGroup(g)}`} title="Remove" className={deleteBtn}>

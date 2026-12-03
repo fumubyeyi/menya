@@ -1,7 +1,33 @@
 import { Fragment, useId, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Pencil, Search, Trash2 } from "lucide-react";
 import { flexRender, type Row, type Table } from "@tanstack/react-table";
+import { Link } from "react-router";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../app/components/ui/select";
+
+// A row's Actions cell: an Open link to the record's page, then Edit and
+// Delete icon buttons. Clicks stop here so they don't also trigger the row's
+// own click. `name` labels them for screen readers ("Edit Ada Lovelace").
+export function RowActions({ name, openTo, onEdit, onDelete }: { name: string; openTo: string; onEdit: () => void; onDelete: () => void }) {
+  const stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
+  // Coloured so they stand out: Edit in the primary colour, Delete in red.
+  const btn = "w-8 h-8 inline-flex items-center justify-center rounded-lg transition-colors";
+  return (
+    <div className="inline-flex items-center gap-1 -my-1" onKeyDown={(e) => e.stopPropagation()}>
+      <Link to={openTo} onClick={(e) => e.stopPropagation()} aria-label={`Open ${name}`}
+        className="mr-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-primary border border-primary/40 hover:bg-primary/5 transition-colors whitespace-nowrap">
+        Open
+      </Link>
+      <button type="button" onClick={stop(onEdit)} aria-label={`Edit ${name}`} title="Edit"
+        className={`${btn} text-primary hover:bg-primary/10`}>
+        <Pencil className="w-3.5 h-3.5" />
+      </button>
+      <button type="button" onClick={stop(onDelete)} aria-label={`Delete ${name}`} title="Delete"
+        className={`${btn} text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50`}>
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
 
 // The row above a table: search, filters, a count, and page buttons.
 export function Toolbar({ children }: { children: ReactNode }) {

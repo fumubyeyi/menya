@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
-import { ChevronDown, ChevronRight, Flame, Minus, TrendingDown, TrendingUp, UserPlus, Upload, X } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { ChevronDown, ChevronRight, Flame, UserPlus, Upload, X } from "lucide-react";
 import {
   createColumnHelper, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
   type FilterFn, type PaginationState, type SortingState,
@@ -8,12 +8,14 @@ import {
 import AddStudentModal from "../../components/AddStudentModal";
 import ImportModal, { type ImportColumn } from "../../components/ImportModal";
 import FilterSelect from "../../components/FilterSelect";
-import SortableTable, { SearchBox, Toolbar } from "../../components/SortableTable";
+import SortableTable, { RowActions, SearchBox, Toolbar } from "../../components/SortableTable";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import StudentCourseTable, { type StudentCourse } from "../../components/StudentCourseTable";
 import { useStudents } from "../../context/StudentsContext";
 import { statusMeta, studentStatus } from "../../lib/constants";
 import { getEnrolledCourses } from "../../hooks/useEnrollment";
 import { studentCourseDetail } from "../../data";
-import type { CourseDetail, Student, StudentStatus, TrendDirection } from "../../types";
+import type { Student, StudentStatus } from "../../types";
 
 interface StudentImportRow {
   name: string;
@@ -34,75 +36,7 @@ const STUDENT_IMPORT_COLUMNS: ImportColumn<StudentImportRow>[] = [
 // Status order for sorting: the students who need a look first.
 const STATUS_RANK: Record<StudentStatus, number> = { "at-risk": 0, "needs-support": 1, "on-track": 2, exceeding: 3 };
 
-// One entry per enrolled course; `detail` is missing for a course with no
-// recorded work yet (e.g. a student just added or imported).
-type Row = { student: Student; courses: { course: string; detail?: CourseDetail }[] };
-
-const TREND: Record<TrendDirection, { label: string; Icon: React.ElementType; cls: string }> = {
-  up:   { label: "Improving", Icon: TrendingUp,   cls: "text-emerald-700 dark:text-emerald-300" },
-  flat: { label: "Steady",    Icon: Minus,        cls: "text-muted-foreground" },
-  down: { label: "Slipping",  Icon: TrendingDown, cls: "text-red-700 dark:text-red-300" },
-};
-
-// A student's courses, opened under their row: score, sessions, last session
-// and trend per course.
-function CourseDetails({ studentName, courses }: { studentName: string; courses: Row["courses"] }) {
-  if (courses.length === 0) return <p className="py-2 text-sm text-muted-foreground">Not enrolled in any courses yet.</p>;
-  const th = "px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
-  return (
-    <div className="ml-6 border border-border rounded-lg bg-card overflow-hidden">
-      {/* Fixed widths so every student's course table lines up with the others. */}
-      <table className="w-full text-sm table-fixed">
-        <caption className="sr-only">{studentName}'s courses</caption>
-        <colgroup>
-          <col className="w-[24%]" /><col className="w-[24%]" /><col className="w-[14%]" /><col className="w-[18%]" /><col />
-        </colgroup>
-        <thead className="bg-muted/40 border-b border-border">
-          <tr>
-            <th scope="col" className={`${th} pl-4`}>Course</th>
-            <th scope="col" className={th}>Score</th>
-            <th scope="col" className={th}>Sessions</th>
-            <th scope="col" className={th}>Last session</th>
-            <th scope="col" className={`${th} pr-4`}>Trend</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {courses.map(({ course, detail }) => {
-            const trend = detail ? TREND[detail.trend] : null;
-            return (
-              <tr key={course}>
-                <th scope="row" className="pl-4 pr-3 py-2 text-left font-medium text-foreground whitespace-nowrap">{course}</th>
-                {detail ? (
-                  <>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
-                          <div className="h-full rounded-full bg-brand-amber" style={{ width: `${detail.score}%` }} />
-                        </div>
-                        <span className="text-xs font-mono text-foreground">{detail.score}%</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2 text-xs font-mono text-foreground">{detail.sessions}</td>
-                    <td className="px-3 py-2 text-xs font-mono text-foreground whitespace-nowrap">{detail.lastSession}</td>
-                    <td className="pl-3 pr-4 py-2">
-                      {trend && (
-                        <span className={`inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap ${trend.cls}`}>
-                          <trend.Icon className="w-3.5 h-3.5" aria-hidden /> {trend.label}
-                        </span>
-                      )}
-                    </td>
-                  </>
-                ) : (
-                  <td colSpan={4} className="px-3 py-2 text-xs text-muted-foreground">No work recorded yet</td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+type Row = { student: Student; courses: StudentCourse[] };
 
 const equals: FilterFn<Row> = (row, id, value) => !value || String(row.getValue(id)) === String(value);
 const hasCourse: FilterFn<Row> = (row, _id, value) => !value || row.original.courses.some((c) => c.course === value);
@@ -114,7 +48,9 @@ const col = createColumnHelper<Row>();
 // The whole roster as one table, like tutor My Students: search and filters
 // above, click a heading to sort, click a row to open the student's profile.
 export default function Students() {
-  const { students, addStudents } = useStudents();
+  const { students, addStudents, removeStudent } = useStudents();
+  const [deleting, setDeleting] = useState<Student | null>(null);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   // Students whose course details are open (any number at once).
@@ -149,17 +85,14 @@ export default function Students() {
   const columns = useMemo(() => [
     col.accessor((r) => r.student.name, {
       id: "name", header: "Name", filterFn: nameIncludes, sortDescFirst: false,
-      // The chevron shows the row opens the student's courses; the name is the
-      // way to their profile.
+      // The chevron shows the row opens the student's courses (Open, in
+      // Actions, goes to their profile).
       cell: ({ row }) => {
         const open = expanded.has(row.original.student.id);
         return (
           <span className="flex items-center gap-2">
             {open ? <ChevronDown className="w-3.5 h-3.5 text-primary flex-shrink-0" aria-hidden /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" aria-hidden />}
-            <Link to={`/program/students/${row.original.student.id}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
-              className="font-medium text-foreground hover:text-primary hover:underline underline-offset-2 whitespace-nowrap">
-              {row.original.student.name}
-            </Link>
+            <span className="font-medium text-foreground whitespace-nowrap">{row.original.student.name}</span>
           </span>
         );
       },
@@ -204,6 +137,16 @@ export default function Students() {
     col.accessor((r) => r.student.sessions, {
       id: "sessions", header: "Sessions", sortDescFirst: true,
       cell: (c) => <span className="text-xs font-mono text-foreground">{c.getValue()}</span>,
+    }),
+    // Open goes to the profile, Edit opens the student dialog, Delete asks first.
+    col.display({
+      id: "actions", header: "Actions", enableSorting: false,
+      cell: ({ row }) => (
+        <RowActions name={row.original.student.name}
+          openTo={`/program/students/${row.original.student.id}`}
+          onEdit={() => setEditingStudent(row.original.student)}
+          onDelete={() => setDeleting(row.original.student)} />
+      ),
     }),
   ], [expanded]);
 
@@ -280,14 +223,26 @@ export default function Students() {
         paged
         itemLabel="students"
         renderExpanded={(row) => expanded.has(row.original.student.id)
-          ? <div id={`courses-${row.original.student.id}`}><CourseDetails studentName={row.original.student.name} courses={row.original.courses} /></div>
+          ? <div id={`courses-${row.original.student.id}`}><StudentCourseTable indent studentName={row.original.student.name} courses={row.original.courses} /></div>
           : null}
         empty={filtering
           ? <>No students match these filters. <button type="button" onClick={clearFilters} className="font-semibold text-primary hover:underline">Clear filters</button></>
           : "No students yet. Add one, or import a spreadsheet."}
       />
 
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => { if (!open) setDeleting(null); }}
+        title="Delete this student?"
+        description={deleting ? `${deleting.name} · Grade ${deleting.grade}` : undefined}
+        body="They come off the Program roster. This can't be undone."
+        confirmLabel="Delete student"
+        cancelLabel="Keep student"
+        onConfirm={() => { if (deleting) removeStudent(deleting.id); }}
+      />
+
       {adding && <AddStudentModal onClose={() => setAdding(false)} />}
+      {editingStudent && <AddStudentModal student={editingStudent} onClose={() => setEditingStudent(null)} />}
       {importing && (
         <ImportModal<StudentImportRow>
           title="Import Students"

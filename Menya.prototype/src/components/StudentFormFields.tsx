@@ -13,10 +13,9 @@ interface Props {
   onToggleCourse: (c: string) => void;
 }
 
-// Shared field set for AddStudentModal (create) and EditStudentForm (edit) —
-// same fields, same styling, kept in one place so a field change doesn't need
-// to be hand-copied between the two. Status isn't here — it's derived from
-// progress (see studentStatus in lib/constants), not hand-picked.
+// The student fields in AddStudentModal, which both adds and edits students.
+// Status isn't here: it's derived from progress (see studentStatus in
+// lib/constants), not hand-picked.
 export default function StudentFormFields({
   name, onNameChange, grade, onGradeChange, location, onLocationChange, courses, onToggleCourse,
 }: Props) {

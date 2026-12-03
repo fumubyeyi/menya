@@ -23,6 +23,9 @@ interface StudentsContextValue {
   addStudent: (student: NewStudent) => void;
   addStudents: (students: NewStudent[]) => void;
   updateStudent: (student: Student) => void;
+  // Takes the student off the roster (Program > Students). Saved like any
+  // other change, so it lasts after a reload.
+  removeStudent: (id: number) => void;
 }
 
 const StudentsContext = createContext<StudentsContextValue | null>(null);
@@ -51,8 +54,14 @@ export function StudentsProvider({ children }: { children: ReactNode }) {
     setRecords(next);
   };
 
+  const removeStudent = (id: number) => {
+    const next = records.filter((s) => s.id !== id);
+    localStorage.setItem(STUDENTS_KEY, JSON.stringify(next));
+    setRecords(next);
+  };
+
   return (
-    <StudentsContext.Provider value={{ students: records, addStudent, addStudents, updateStudent }}>
+    <StudentsContext.Provider value={{ students: records, addStudent, addStudents, updateStudent, removeStudent }}>
       {children}
     </StudentsContext.Provider>
   );

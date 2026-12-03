@@ -5,6 +5,9 @@ interface Props {
   onFirstNameChange: (v: string) => void;
   lastName: string;
   onLastNameChange: (v: string) => void;
+  // Job title / profession, e.g. "Civil Engineer" (Tutor.profession).
+  profession: string;
+  onProfessionChange: (v: string) => void;
   description: string;
   onDescriptionChange: (v: string) => void;
   courses: string[];
@@ -15,11 +18,9 @@ interface Props {
   onToggleDay: (d: string) => void;
 }
 
-// Shared field set for AddTutorModal (create) and EditTutorForm (edit) — same
-// fields, same styling, kept in one place so a field change doesn't need to
-// be hand-copied between the two.
+// The tutor fields in AddTutorModal, which both adds and edits tutors.
 export default function TutorFormFields({
-  firstName, onFirstNameChange, lastName, onLastNameChange, description, onDescriptionChange,
+  firstName, onFirstNameChange, lastName, onLastNameChange, profession, onProfessionChange, description, onDescriptionChange,
   courses, onToggleCourse, grades, onToggleGrade, preferredDays, onToggleDay,
 }: Props) {
   return (
@@ -36,6 +37,12 @@ export default function TutorFormFields({
             className="px-3 py-2.5 bg-background border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25" />
         </label>
       </div>
+
+      <label className="flex flex-col gap-1.5">
+        <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">Title</span>
+        <input value={profession} onChange={(e) => onProfessionChange(e.target.value)} placeholder="e.g. Civil Engineer, Math Teacher"
+          className="px-3 py-2.5 bg-background border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25" />
+      </label>
 
       <label className="flex flex-col gap-1.5">
         <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">Description</span>
@@ -69,7 +76,7 @@ export default function TutorFormFields({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">Days They Would Tutor</span>
+        <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">Preferred Days</span>
         <div className="flex flex-wrap gap-2">
           {PREFERENCE_DAYS.map((d) => (
             <button key={d} type="button" onClick={() => onToggleDay(d)}
