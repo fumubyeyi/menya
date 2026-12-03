@@ -271,7 +271,7 @@ export default function AlumniTracking() {
               contentStyle={{ borderRadius: 8, fontSize: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }}
               formatter={(value: number, _name, item) => [`${value}% (${item.payload.count} alumni)`, "STEM Rate"]}
             />
-            <Bar dataKey="stemRate" fill="#2F4F4F" radius={[4, 4, 0, 0]} name="STEM Rate" />
+            <Bar dataKey="stemRate" className="[&_path]:fill-primary" radius={[4, 4, 0, 0]} name="STEM Rate" />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -287,7 +287,7 @@ export default function AlumniTracking() {
               <XAxis type="number" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
               <YAxis type="category" dataKey="outcome" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} width={110} />
               <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }} />
-              <Bar dataKey="count" fill="#2F4F4F" radius={[0, 4, 4, 0]} name="Alumni" />
+              <Bar dataKey="count" className="[&_path]:fill-primary" radius={[0, 4, 4, 0]} name="Alumni" />
             </BarChart>
           </ResponsiveContainer>
         </div>

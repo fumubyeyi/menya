@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
+import { Fragment, useId, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { flexRender, type Row, type Table } from "@tanstack/react-table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../app/components/ui/select";
 
 // The row above a table: search, filters, a count, and page buttons.
 export function Toolbar({ children }: { children: ReactNode }) {
@@ -28,7 +29,14 @@ export function SearchBox({ value, onChange, placeholder, label }: {
 // - onRowClick: the whole row opens something (e.g. a profile). Buttons and
 //   links inside the row should stop propagation.
 // - rowId / highlightId: give rows an id so a link can scroll to one, and tint it.
-export default function SortableTable<T>({ table, minWidth = "48rem", empty, onRowClick, rowId, highlightId, rowLabel }: {
+// - paged: show the pager under the table. The table needs
+//   getPaginationRowModel and a pagination state; itemLabel names the rows
+//   ("tutors") in "1–10 of 24 tutors".
+// - renderExpanded: details shown in a full-width row under a row (e.g. a
+//   student's courses). Return null when that row is closed; the caller keeps
+//   which rows are open. rowExpanded tells screen readers whether a row whose
+//   click toggles its details is open.
+export default function SortableTable<T>({ table, minWidth = "48rem", empty, onRowClick, rowId, highlightId, rowLabel, paged, itemLabel = "rows", renderExpanded, rowExpanded }: {
   table: Table<T>;
   minWidth?: string;
   empty: ReactNode;
@@ -37,11 +45,16 @@ export default function SortableTable<T>({ table, minWidth = "48rem", empty, onR
   highlightId?: string | null;
   // Screen-reader name for a clickable row, e.g. "Open Ada Lovelace".
   rowLabel?: (row: Row<T>) => string;
+  paged?: boolean;
+  itemLabel?: string;
+  renderExpanded?: (row: Row<T>) => ReactNode | null;
+  rowExpanded?: (row: Row<T>) => boolean;
 }) {
   const rows = table.getRowModel().rows;
   const columnCount = table.getVisibleLeafColumns().length;
   return (
-    <div className="border border-border rounded-xl overflow-x-auto bg-card">
+    <div className="border border-border rounded-xl overflow-hidden bg-card">
+      <div className="overflow-x-auto">
       <table className="w-full text-sm" style={{ minWidth }}>
         <thead>
           {table.getHeaderGroups().map((hg) => (
@@ -74,23 +87,84 @@ export default function SortableTable<T>({ table, minWidth = "48rem", empty, onR
           )}
           {rows.map((row) => {
             const id = rowId?.(row);
+            const details = renderExpanded?.(row) ?? null;
             return (
-              <tr key={row.id} id={id}
+              <Fragment key={row.id}>
+              <tr id={id}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={onRowClick ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onRowClick(row); } } : undefined}
                 tabIndex={onRowClick ? 0 : undefined}
                 aria-label={onRowClick ? rowLabel?.(row) : undefined}
-                className={`align-top scroll-mt-4 transition-colors duration-500 ${onRowClick ? "cursor-pointer hover:bg-muted/30 focus-visible:outline-none focus-visible:bg-muted/40" : ""} ${id && highlightId === id ? "bg-primary/10" : ""}`}>
+                aria-expanded={rowExpanded ? rowExpanded(row) : undefined}
+                className={`align-top scroll-mt-4 transition-colors duration-500 ${details !== null ? "bg-muted/20" : ""} ${onRowClick ? "cursor-pointer hover:bg-muted/30 focus-visible:outline-none focus-visible:bg-muted/40" : ""} ${id && highlightId === id ? "bg-primary/10" : ""}`}>
                 {row.getVisibleCells().map((cell, i, cells) => (
                   <td key={cell.id} className={`px-3 py-3 ${i === 0 ? "pl-5" : ""} ${i === cells.length - 1 ? "pr-5 text-right" : ""}`}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
               </tr>
+              {details !== null && (
+                <tr className="bg-muted/20">
+                  <td colSpan={columnCount} className="px-5 pb-4 pt-1">{details}</td>
+                </tr>
+              )}
+              </Fragment>
             );
           })}
         </tbody>
       </table>
+      </div>
+      {paged && <Pager table={table} itemLabel={itemLabel} />}
     </div>
+  );
+}
+
+// "1–10 of 24 tutors", rows per page, and page buttons, in a bar along the
+// bottom of the table. Same buttons as the tutor Curriculum library's pager.
+function Pager<T>({ table, itemLabel }: { table: Table<T>; itemLabel: string }) {
+  const labelId = useId();
+  const total = table.getFilteredRowModel().rows.length;
+  const { pageIndex, pageSize } = table.getState().pagination;
+  const pageCount = Math.max(1, table.getPageCount());
+  const from = total === 0 ? 0 : pageIndex * pageSize + 1;
+  const to = Math.min(total, (pageIndex + 1) * pageSize);
+  const arrow = "p-1.5 rounded-lg border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors";
+  return (
+    <nav aria-label="Table pages" className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 border-t border-border text-sm text-muted-foreground">
+      <div className="flex items-center gap-3">
+        <span aria-live="polite">{from}–{to} of {total} {itemLabel}</span>
+        {/* Same dropdown as the table filters (FilterSelect), a size smaller. */}
+        <div className="hidden sm:flex items-center gap-2">
+          <span id={labelId}>Rows per page</span>
+          <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
+            <SelectTrigger aria-labelledby={labelId}
+              className="w-auto min-w-[4.5rem] h-auto gap-2 py-1.5 pl-3 pr-2.5 bg-background dark:bg-background border-border rounded-lg text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:border-border cursor-pointer">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-lg min-w-[4.5rem]">
+              {[5, 10, 25, 50].map((n) => (
+                <SelectItem key={n} value={String(n)} className="focus:bg-muted focus:text-foreground">{n}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="flex items-center gap-1">
+        <button type="button" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} aria-label="Previous page" className={arrow}>
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        {Array.from({ length: pageCount }, (_, i) => (
+          <button key={i} type="button" onClick={() => table.setPageIndex(i)} aria-current={i === pageIndex ? "page" : undefined}
+            aria-label={`Page ${i + 1}`}
+            className={`hidden sm:inline-flex min-w-[2rem] justify-center px-2 py-1 rounded-lg text-sm font-medium transition-colors ${i === pageIndex ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>
+            {i + 1}
+          </button>
+        ))}
+        <span className="sm:hidden px-2">Page {pageIndex + 1} of {pageCount}</span>
+        <button type="button" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} aria-label="Next page" className={arrow}>
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+    </nav>
   );
 }

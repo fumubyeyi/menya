@@ -82,8 +82,8 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
 
   // Radix dialogs, selects, tooltips, etc. portal to the end of <body>, outside
   // this shell's wrapper, so mirror the role theme onto <body> too — that way
-  // anything a student or tutor opens picks up their colours.
-  const roleTheme = user?.role === "student" ? "student-theme" : user?.role === "tutor" ? "tutor-theme" : null;
+  // anything opened from a page picks up the role's colours.
+  const roleTheme = user ? `${user.role}-theme` : null;
   useEffect(() => {
     if (!roleTheme) return;
     document.body.classList.add(roleTheme);
@@ -199,11 +199,11 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
               }>
               {({ isActive: routeActive }) => { const isActive = navActive(to, routeActive); return (
                 <>
-                  <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? (role !== "program" ? "text-primary" : "text-accent") : ""}`} />
+                  <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
                   <span>{label}</span>
                   {badge && badge > 0 && !isActive
                     ? <span className="ml-auto bg-accent text-white text-[10px] font-mono font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0">{badge}</span>
-                    : isActive ? <div className={`ml-auto w-1 h-1 rounded-full ${role !== "program" ? "bg-primary" : "bg-accent"}`} /> : null}
+                    : isActive ? <div className="ml-auto w-1 h-1 rounded-full bg-primary" /> : null}
                 </>
               ); }}
             </NavLink>

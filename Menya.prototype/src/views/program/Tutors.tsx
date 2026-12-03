@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { UserPlus, Upload, X } from "lucide-react";
 import {
-  createColumnHelper, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable,
-  type FilterFn, type SortingState,
+  createColumnHelper, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
+  type FilterFn, type PaginationState, type SortingState,
 } from "@tanstack/react-table";
 import CourseTag from "../../components/CourseTag";
 import AddTutorModal from "../../components/AddTutorModal";
@@ -62,7 +62,8 @@ export default function Tutors() {
     .map((tutor) => ({
       tutor,
       name: `${tutor.firstName} ${tutor.lastName}`,
-      // Days = the recurring weekly slots this tutor is assigned to on Program > Schedule.
+      // Preferred days = the days of the recurring weekly slots this tutor is
+      // assigned to on Program > Schedule (seed tutors have no saved preference).
       days: Array.from(new Set(recurringSlots.filter((s) => s.tutorIds.includes(tutor.id)).map((s) => s.day)))
         .sort((a, b) => WEEKDAY_ORDER.indexOf(a) - WEEKDAY_ORDER.indexOf(b)),
       sessions: sessions.filter((s) => s.tutorId === tutor.id).length,
@@ -72,12 +73,19 @@ export default function Tutors() {
   const columns = useMemo(() => [
     col.accessor("name", {
       header: "Name", filterFn: nameIncludes, sortDescFirst: false,
-      cell: ({ row }) => (
-        <div className="min-w-0">
-          <p className="font-medium text-foreground">{row.original.name}</p>
-          {row.original.tutor.profession && <p className="text-xs text-muted-foreground">{row.original.tutor.profession}</p>}
-        </div>
-      ),
+      cell: (c) => <span className="font-medium text-foreground whitespace-nowrap">{c.getValue()}</span>,
+    }),
+    // The tutor's profession, e.g. "Civil Engineer". Blank ones sort last.
+    col.accessor((r) => r.tutor.profession ?? "", {
+      id: "title", header: "Title", sortDescFirst: false,
+      sortingFn: (a, b) => {
+        const x = a.original.tutor.profession ?? "", y = b.original.tutor.profession ?? "";
+        if (!x || !y) return x ? -1 : y ? 1 : 0;
+        return x.localeCompare(y);
+      },
+      cell: (c) => c.getValue()
+        ? <span className="text-sm text-foreground">{c.getValue()}</span>
+        : <span className="text-xs text-muted-foreground">Not set</span>,
     }),
     col.accessor((r) => Math.min(...r.tutor.grades), {
       id: "grades", header: "Grades", filterFn: teachesGrade, sortDescFirst: false,
@@ -92,10 +100,10 @@ export default function Tutors() {
       ),
     }),
     col.accessor((r) => r.days.join(", "), {
-      id: "days", header: "Days", filterFn: worksDay, enableSorting: false,
+      id: "days", header: "Preferred Days", filterFn: worksDay, enableSorting: false,
       cell: ({ row }) => row.original.days.length > 0
-        ? <span className="text-xs text-foreground whitespace-nowrap">{row.original.days.map((d) => d.slice(0, 3)).join(", ")}</span>
-        : <span className="text-xs text-muted-foreground whitespace-nowrap">Not on a slot</span>,
+        ? <span className="text-sm text-foreground whitespace-nowrap">{row.original.days.join(", ")}</span>
+        : <span className="text-xs text-muted-foreground whitespace-nowrap">None</span>,
     }),
     col.accessor("sessions", {
       header: "Sessions", sortDescFirst: true,
@@ -104,6 +112,7 @@ export default function Tutors() {
   ], []);
 
   const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 5 });
   const [name, setName] = useState("");
   const [course, setCourse] = useState("");
   const [grade, setGrade] = useState("");
@@ -118,17 +127,23 @@ export default function Tutors() {
   const table = useReactTable({
     data,
     columns,
-    state: { sorting, columnFilters },
+    state: { sorting, columnFilters, pagination },
     onSortingChange: setSorting,
+    onPaginationChange: setPagination,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    // TanStack's own reset runs during the first render and React warns about
+    // it, so go back to page 1 ourselves when the filters change (below).
+    autoResetPageIndex: false,
     enableSortingRemoval: false,
   });
 
+  useEffect(() => setPagination((p) => (p.pageIndex === 0 ? p : { ...p, pageIndex: 0 })), [columnFilters]);
+
   const filtering = !!(name || course || grade || day);
   const clearFilters = () => { setName(""); setCourse(""); setGrade(""); setDay(""); };
-  const shown = table.getRowModel().rows.length;
 
   return (
     <div className="p-6 space-y-4 max-w-screen-xl mx-auto">
@@ -138,18 +153,16 @@ export default function Tutors() {
           options={ALL_COURSES.map((c) => ({ value: c, label: c }))} />
         <FilterSelect label="Grade" value={grade} onChange={setGrade} allLabel="All grades"
           options={TUTOR_GRADES.map((g) => ({ value: String(g), label: `Grade ${g}` }))} />
-        <FilterSelect label="Day" value={day} onChange={setDay} allLabel="Any day"
+        <FilterSelect label="Preferred day" value={day} onChange={setDay} allLabel="Any day"
           options={PREFERENCE_DAYS.map((d) => ({ value: d, label: d }))} />
         {filtering && (
           <button type="button" onClick={clearFilters} className="flex items-center gap-1 px-2 py-2 text-xs font-semibold text-primary hover:underline">
             <X className="w-3.5 h-3.5" /> Clear
           </button>
         )}
-        <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-          {filtering ? `${shown} of ${data.length} tutors` : `${data.length} tutor${data.length === 1 ? "" : "s"}`}
-        </p>
+        {/* The count lives in the pager under the table. */}
         <button onClick={() => setImporting(true)}
-          className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
+          className="ml-auto flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
           <Upload className="w-4 h-4" /> Import
         </button>
         <button onClick={() => setAdding(true)}
@@ -160,9 +173,11 @@ export default function Tutors() {
 
       <SortableTable
         table={table}
-        minWidth="44rem"
+        minWidth="52rem"
         onRowClick={(row) => navigate(`/program/tutors/${row.original.tutor.id}`)}
         rowLabel={(row) => `Open ${row.original.name}`}
+        paged
+        itemLabel="tutors"
         empty={filtering
           ? <>No tutors match these filters. <button type="button" onClick={clearFilters} className="font-semibold text-primary hover:underline">Clear filters</button></>
           : "No tutors yet. Add one, or import a spreadsheet."}

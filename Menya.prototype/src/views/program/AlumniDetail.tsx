@@ -38,8 +38,8 @@ export default function AlumniDetail() {
         <ArrowLeft className="w-4 h-4" /> Back to Alumni
       </button>
 
-      {/* Hero Banner */}
-      <div className="rounded-xl overflow-hidden border border-border" style={{ background: "linear-gradient(135deg, #2F4F4F 0%, #1E2B2B 100%)" }}>
+      {/* Hero banner: deep teal (the program primary, darkened) so white text reads in light and dark */}
+      <div className="rounded-xl overflow-hidden border border-border" style={{ background: "linear-gradient(135deg, #0F5F55 0%, #0B2A26 100%)" }}>
         <div className="p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
           <Avatar name={alumnus.name} size={16} />
           <div className="flex-1 min-w-0">
@@ -67,7 +67,7 @@ export default function AlumniDetail() {
               )}
             </div>
           </div>
-          <button onClick={() => setEditing(true)} className="flex items-center gap-1.5 text-white text-sm font-medium px-4 py-2 rounded-lg bg-[#2F4F4F] hover:bg-[#2F4F4F]/90 transition-colors">
+          <button onClick={() => setEditing(true)} className="flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg bg-white text-[#0B2A26] hover:bg-white/90 transition-colors">
             <Pencil className="w-4 h-4" /> Edit Record
           </button>
         </div>
