@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { X, Save, TrendingUp, BookOpen, Flame, Mail, Phone, Linkedin, Sparkles, HeartHandshake } from "lucide-react";
 import Avatar from "./Avatar";
 import { students } from "../data";
-import { alumniOutcomeMeta, followUpStatusMeta, verificationMeta } from "../lib/constants";
+import { alumniOutcomeMeta, followUpStatusMeta, verificationMeta, PROGRAM_STAFF } from "../lib/constants";
+import { useTutors } from "../context/TutorsContext";
 import type { AlumniRecord, AlumniOutcome, ExitReason, FollowUpStatus, VerificationSource, AlumniCheckIn } from "../types";
 
 const OUTCOME_OPTIONS = Object.keys(alumniOutcomeMeta) as AlumniOutcome[];
@@ -17,8 +18,23 @@ interface Props {
 
 export default function EditAlumniModal({ alumnus, onClose, onSave }: Props) {
   const [form, setForm] = useState<AlumniRecord>(alumnus);
+  // Who follows up: a Program staff member or a tutor. A name saved before
+  // this was a pick list, and on neither list, is kept as its own choice.
+  const { tutors } = useTutors();
+  const staffNames = Object.values(PROGRAM_STAFF).map((p) => p.name);
+  const tutorNames = tutors.map((t) => `${t.firstName} ${t.lastName}`).sort((a, b) => a.localeCompare(b));
+  const unlisted = form.assignedStaff && !staffNames.includes(form.assignedStaff) && !tutorNames.includes(form.assignedStaff) ? form.assignedStaff : null;
   const [checkInTimeframe, setCheckInTimeframe] = useState("");
   const [checkInNote, setCheckInNote] = useState("");
+  // Focus starts in the first field; Escape closes, like the app's other dialogs.
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { dialogRef.current?.querySelector<HTMLElement>("input, select, textarea")?.focus(); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const set = <K extends keyof AlumniRecord>(k: K, v: AlumniRecord[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const isCollegeOrCareer = form.outcome !== "gap-year" && form.outcome !== "unknown" && form.outcome !== "military";
@@ -43,16 +59,17 @@ export default function EditAlumniModal({ alumnus, onClose, onSave }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg flex flex-col max-h-[92vh]">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId}
+        className="relative bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg flex flex-col max-h-[92vh]">
         <div className="flex items-center justify-between px-6 py-5 border-b border-border flex-shrink-0">
           <div className="flex items-center gap-3">
             <Avatar name={form.name} size={9} />
             <div>
-              <h2 className="font-display font-semibold text-foreground text-lg leading-none">{form.name}</h2>
-              <p className="text-[11px] font-mono text-muted-foreground mt-1">Update alumni outcome & follow-up</p>
+              <h2 id={titleId} className="font-display font-semibold text-foreground text-lg leading-none">Edit {form.name}</h2>
+              <p className="text-xs text-muted-foreground mt-1">Update their outcome and follow-up</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -193,9 +210,18 @@ export default function EditAlumniModal({ alumnus, onClose, onSave }: Props) {
             </div>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">Assigned Staff</span>
-              <input value={form.assignedStaff} onChange={(e) => set("assignedStaff", e.target.value)}
-                className="px-3 py-2.5 bg-background border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25" />
+              <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">Follow-up by</span>
+              <select value={form.assignedStaff} onChange={(e) => set("assignedStaff", e.target.value)}
+                className="px-3 py-2.5 bg-background border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 cursor-pointer">
+                {!form.assignedStaff && <option value="">Choose who follows up</option>}
+                {unlisted && <option value={unlisted}>{unlisted} (not on the list)</option>}
+                <optgroup label="Program staff">
+                  {staffNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                </optgroup>
+                <optgroup label="Tutors">
+                  {tutorNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                </optgroup>
+              </select>
             </label>
 
             <label className="flex flex-col gap-1.5">

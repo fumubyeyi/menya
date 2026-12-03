@@ -34,7 +34,12 @@ const NAV: Record<Role, NavItem[]> = {
       ] },
     { to: "/program/schedule",   label: "Schedule",   Icon: CalendarRange   },
     { to: "/program/tutors",     label: "Tutors",     Icon: UserCog         },
-    { to: "/program/alumni",     label: "Alumni",     Icon: Award           },
+    { to: "/program/alumni",     label: "Alumni",     Icon: Award,
+      children: [
+        { to: "/program/alumni/insights",  label: "Insights"  },
+        { to: "/program/alumni/directory", label: "Directory" },
+      ],
+    },
   ],
   tutor: [
     // `short` is the label in the top bar on wide screens, where five links

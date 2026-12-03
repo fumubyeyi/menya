@@ -75,7 +75,10 @@ export const router = createBrowserRouter([
               { path: "tutors",         Component: ProgramTutors     },
               { path: "tutors/:id",     Component: TutorDetail       },
               { path: "analytics",      element: <Navigate to="../dashboard" replace /> },
-              { path: "alumni",         Component: ProgramAlumni     },
+              { path: "alumni",           element: <Navigate to="insights" replace /> },
+              // Static paths outrank alumni/:id, so these two never read as an id.
+              { path: "alumni/insights",  element: <ProgramAlumni view="insights" /> },
+              { path: "alumni/directory", element: <ProgramAlumni view="directory" /> },
               { path: "alumni/:id",     Component: AlumniDetail      },
             ],
           },

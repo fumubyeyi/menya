@@ -53,13 +53,10 @@ export default function Students() {
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
-  // Students whose course details are open (any number at once).
+  // The student whose courses are open: one row at a time, so
+  // opening another row closes the first.
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
-  const toggleExpanded = (id: number) => setExpanded((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
+  const toggleExpanded = (id: number) => setExpanded((prev) => (prev.has(id) ? new Set() : new Set([id])));
 
   // Status lives in the URL (?status=at-risk) so links from elsewhere (the
   // Dashboard's outcome chart) land here pre-filtered, and back/forward keep it.

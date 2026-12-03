@@ -19,6 +19,8 @@ function readAlumni(): AlumniRecord[] {
 interface AlumniContextValue {
   alumni: AlumniRecord[];
   updateAlumnus: (updated: AlumniRecord) => void;
+  // Takes a record out of Alumni tracking. Saved like any other change.
+  removeAlumnus: (id: number) => void;
 }
 
 const AlumniContext = createContext<AlumniContextValue | null>(null);
@@ -32,8 +34,14 @@ export function AlumniProvider({ children }: { children: ReactNode }) {
     setRecords(next);
   };
 
+  const removeAlumnus = (id: number) => {
+    const next = records.filter((a) => a.id !== id);
+    localStorage.setItem(ALUMNI_KEY, JSON.stringify(next));
+    setRecords(next);
+  };
+
   return (
-    <AlumniContext.Provider value={{ alumni: records, updateAlumnus }}>
+    <AlumniContext.Provider value={{ alumni: records, updateAlumnus, removeAlumnus }}>
       {children}
     </AlumniContext.Provider>
   );

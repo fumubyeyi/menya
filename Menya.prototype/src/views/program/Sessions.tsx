@@ -316,8 +316,8 @@ function OnlineSessions() {
                   <td className="px-3 py-2"><CourseTag course={s.course} /></td>
                   <td className="px-3 py-2 text-foreground whitespace-nowrap">{t ? `${t.firstName} ${t.lastName}` : <span className="text-muted-foreground">Unassigned</span>}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
-                    <span className="text-foreground font-mono text-xs">{s.date ? fmtDay(s.date) : s.time}</span>
-                    <span className="block text-muted-foreground font-mono text-xs">{s.clock}</span>
+                    <span className="text-foreground font-mono">{s.date ? fmtDay(s.date) : s.time}</span>
+                    <span className="text-muted-foreground font-mono"> · {s.clock}</span>
                   </td>
                   <td className="px-3 py-2 text-muted-foreground font-mono text-xs">{s.duration} min</td>
                   <td className="px-3 py-2"><SessionStatusPill status={s.status} /></td>

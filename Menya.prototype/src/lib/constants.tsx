@@ -15,6 +15,13 @@ export const courseColor: Record<string, string> = {
 };
 
 export const ALL_COURSES = Object.keys(courseColor);
+
+// The Program staff accounts (the demo sign-ins on the login page). Also the
+// "Program staff" choices for who follows up with an alumnus.
+export const PROGRAM_STAFF: Record<"staff" | "admin", { name: string; email: string }> = {
+  staff: { name: "Taylor Reed",    email: "taylor.reed@menya.example.org" },
+  admin: { name: "Jordan Alvarez", email: "jordan.alvarez@menya.example.org" },
+};
 export const TUTOR_GRADES = [6, 7, 8, 9, 10, 11, 12];
 // The only two days the program runs recurring slots on (see
 // RECURRING_DEFAULT_DAYS in RecurringSlotsContext, which reuses this same
