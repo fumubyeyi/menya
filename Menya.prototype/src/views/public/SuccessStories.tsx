@@ -1,10 +1,14 @@
 import { Link } from "react-router";
-import { TrendingUp, Users, Mail } from "lucide-react";
+import { TrendingUp, Mail } from "lucide-react";
 import Avatar from "../../components/Avatar";
 import PublicHeader from "../../components/PublicHeader";
+import Eyebrow from "../../components/Eyebrow";
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext } from "../../app/components/ui/carousel";
 import { useAlumni } from "../../context/AlumniContext";
 import { alumniOutcomeMeta } from "../../lib/constants";
+
+// The carousel arrows fill with the primary colour on hover, as on Curriculum.
+const ARROW_LOOK = "bg-white border-border text-foreground hover:bg-primary hover:border-primary hover:text-primary-foreground";
 
 export default function SuccessStories() {
   const { alumni } = useAlumni();
@@ -14,28 +18,28 @@ export default function SuccessStories() {
   const stemRate = alumni.length ? Math.round((stemCount / alumni.length) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-[#F1F4F5]">
+    <div className="min-h-screen bg-background">
       <PublicHeader />
 
       {/* Stories hero */}
-      <section className="border-y border-[#708090]/35 bg-[#F1F4F5]">
+      <section className="border-b border-border bg-background">
         <div className="max-w-6xl mx-auto px-6 sm:px-10 py-12 sm:py-16 grid lg:grid-cols-[1fr_0.8fr] gap-10 lg:gap-16 items-center">
           <div className="max-w-xl">
-            <p className="text-xs font-mono uppercase tracking-[0.18em] text-[#708090] mb-3">Outcomes worth following</p>
-            <h1 className="font-display font-bold text-[#1F2933] text-4xl sm:text-5xl leading-[1.05] mb-5">
+            <Eyebrow>Outcomes worth following</Eyebrow>
+            <h1 className="font-display font-bold text-foreground text-4xl sm:text-5xl leading-[1.05] mb-5">
               Support that stays with students.
             </h1>
-            <p className="text-[#353E43] text-base sm:text-lg leading-relaxed mb-7">
+            <p className="text-foreground text-base sm:text-lg leading-relaxed mb-7">
               When sessions, notes, and follow-up stay visible, tutoring programs can help more students keep moving forward.
             </p>
             <Link
               to="/contact"
-              className="inline-flex items-center gap-1.5 text-sm font-medium bg-[#2F4F4F] text-white px-5 py-2.5 rounded-lg hover:bg-[#2F4F4F]/90 transition-colors">
+              className="inline-flex items-center gap-1.5 text-sm font-medium bg-primary text-primary-foreground px-5 py-2.5 rounded-lg hover:bg-primary/90 transition-colors">
               <Mail className="w-3.5 h-3.5" />Talk about your program
             </Link>
           </div>
           <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
-            <p className="text-xs font-mono uppercase tracking-[0.18em] text-[#708090] mb-5">What Menya helps programs see</p>
+            <p className="text-xs font-mono uppercase tracking-[0.18em] text-primary/70 mb-5">What Menya helps programs see</p>
             <div className="grid grid-cols-3 gap-4">
               {[
                 [String(alumni.length), "Alumni tracked"],
@@ -43,13 +47,13 @@ export default function SuccessStories() {
                 [String(stories.length), "Featured stories"],
               ].map(([value, label]) => (
                 <div key={label}>
-                  <p className="font-display font-bold text-[#1F2933] text-2xl leading-none">{value}</p>
-                  <p className="text-[#353E43]/70 text-xs mt-2 leading-snug">{label}</p>
+                  <p className="font-display font-bold text-foreground text-2xl leading-none">{value}</p>
+                  <p className="text-muted-foreground text-xs mt-2 leading-snug">{label}</p>
                 </div>
               ))}
             </div>
-            <div className="border-t border-border mt-6 pt-5 flex items-center gap-2 text-xs text-[#353E43]/75">
-              <TrendingUp className="w-4 h-4 text-[#708090]" />
+            <div className="border-t border-border mt-6 pt-5 flex items-center gap-2 text-xs text-muted-foreground">
+              <TrendingUp className="w-4 h-4 text-muted-foreground" />
               <span>Progress is easier to understand when the record stays connected.</span>
             </div>
           </div>
@@ -74,9 +78,7 @@ export default function SuccessStories() {
                           <p className="font-display font-semibold text-foreground leading-tight">{a.name}</p>
                           <p className="text-xs text-muted-foreground">{a.location}</p>
                         </div>
-                        <span className={`ml-auto text-[11px] px-2.5 py-1 rounded-full font-mono inline-flex items-center gap-1 ${meta.cls}`}>
-                          <meta.Icon className="w-3 h-3" />{meta.label}
-                        </span>
+                        <span className={`ml-auto text-[11px] px-2.5 py-1 rounded-full font-semibold whitespace-nowrap ${meta.cls}`}>{meta.label}</span>
                       </div>
                       <p className="text-sm text-foreground/80 italic leading-relaxed flex-1">&ldquo;{a.testimonial}&rdquo;</p>
                       {(a.institution || a.fieldOfStudy) && (
@@ -89,8 +91,8 @@ export default function SuccessStories() {
                 );
               })}
             </CarouselContent>
-            <CarouselPrevious className="hidden sm:flex" />
-            <CarouselNext className="hidden sm:flex" />
+            <CarouselPrevious className={`hidden sm:flex ${ARROW_LOOK}`} />
+            <CarouselNext className={`hidden sm:flex ${ARROW_LOOK}`} />
           </Carousel>
         )}
       </div>
@@ -107,10 +109,6 @@ export default function SuccessStories() {
           >
             <Mail className="w-3.5 h-3.5" />Contact Us
           </Link>
-          <div className="flex items-center gap-6 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" />{alumni.length} alumni tracked</span>
-            <span className="flex items-center gap-1.5"><TrendingUp className="w-3.5 h-3.5" />{stemRate}% in STEM</span>
-          </div>
         </div>
       </div>
     </div>

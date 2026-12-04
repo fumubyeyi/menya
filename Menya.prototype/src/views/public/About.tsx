@@ -6,9 +6,6 @@ import {
   UserCheck,
   LayoutDashboard,
   ArrowRight,
-  CalendarCheck,
-  ClipboardCheck,
-  TrendingUp,
   Expand,
   X,
 } from "lucide-react";
@@ -24,28 +21,22 @@ const KEY_FEATURES = [
     Icon: GraduationCap,
     role: "Students",
     img: "/preview-student.png",
-    caption: "The student home — progress, streaks, and today's focus.",
-    tags: ["Course progress tracking", "Personal schedule", "Program curriculum", "Badges & practice streaks"],
+    caption: "Progress, streaks and what to work on next.",
+    tags: ["Course progress", "Personal schedule", "Streaks & badges"],
   },
   {
     Icon: UserCheck,
     role: "Tutors",
     img: "/preview-tutor.png",
-    caption: "The tutor home — caseload, sessions, and assignment review.",
-    tags: ["Caseload visibility", "Full session history", "Personal scheduling", "AI-assisted curriculum library search"],
+    caption: "Requests, this week's sessions and every student's record.",
+    tags: ["Caseload at a glance", "Session history", "Curriculum search"],
   },
   {
     Icon: LayoutDashboard,
     role: "Programs",
     img: "/preview-program.png",
-    caption: "The program dashboard — students, sessions, and outcomes.",
-    tags: [
-      "Org-wide dashboard",
-      "Student roster & status",
-      "Curriculum library",
-      "Analytics for funder reporting",
-      "Alumni tracking",
-    ],
+    caption: "Students, tutors, sessions and outcomes in one place.",
+    tags: ["Org-wide dashboard", "Student roster", "Alumni tracking"],
   },
 ];
 
@@ -64,7 +55,7 @@ function ExpandButton({ onClick, label }: { onClick: () => void; label: string }
 function BrowserFrame({ src, alt, onExpand }: { src: string; alt: string; onExpand: () => void }) {
   return (
     <div className="rounded-2xl border border-border bg-white shadow-xl overflow-hidden">
-      <div className="flex items-center gap-1.5 px-4 py-3 border-b border-border bg-[#F1F4F5]">
+      <div className="flex items-center gap-1.5 px-4 py-3 border-b border-border bg-muted/60">
         <span className="w-2.5 h-2.5 rounded-full bg-destructive/40" />
         <span className="w-2.5 h-2.5 rounded-full bg-accent/50" />
         <span className="w-2.5 h-2.5 rounded-full bg-primary/40" />
@@ -114,43 +105,31 @@ export default function About() {
   const [expanded, setExpanded] = useState<{ src: string; alt: string } | null>(null);
 
   return (
-    <div className="min-h-screen bg-[#F1F4F5]">
+    <div className="min-h-screen bg-background">
       <PublicHeader />
 
       {/* About hero */}
-      <section className="border-y border-[#708090]/35 bg-[#F1F4F5]">
+      <section className="border-b border-border bg-background">
         <div className="max-w-6xl mx-auto px-6 sm:px-10 py-12 sm:py-16 grid lg:grid-cols-[0.9fr_1.1fr] gap-10 lg:gap-16 items-center">
           <div className="max-w-xl">
             <Eyebrow>For nonprofit tutoring programs</Eyebrow>
-            <h1 className="font-display font-bold text-[#1F2933] text-4xl sm:text-5xl leading-[1.05] mb-5">
+            <h1 className="font-display font-bold text-foreground text-4xl sm:text-5xl leading-[1.05] mb-5">
               Keep every student’s tutoring plan, session, and next step on track.
             </h1>
-            <p className="text-[#353E43] text-base sm:text-lg leading-relaxed mb-7">
+            <p className="text-foreground text-base sm:text-lg leading-relaxed mb-7">
               Menya brings students, tutors, sessions, and progress into one clear system so your team knows what happened and what needs attention next.
             </p>
             <div className="flex items-center gap-3 flex-wrap">
               <Link
                 to="/contact"
-                className="flex items-center gap-1.5 text-sm font-medium bg-[#2F4F4F] text-white px-5 py-2.5 rounded-lg hover:bg-[#2F4F4F]/90 transition-colors">
+                className="flex items-center gap-1.5 text-sm font-medium bg-primary text-primary-foreground px-5 py-2.5 rounded-lg hover:bg-primary/90 transition-colors">
                 Request a pilot<ArrowRight className="w-3.5 h-3.5" />
               </Link>
               <Link
                 to="/success-stories"
-                className="flex items-center gap-1.5 text-sm font-medium text-[#353E43] border border-[#708090]/55 px-5 py-2.5 rounded-lg hover:bg-white/50 transition-colors">
+                className="flex items-center gap-1.5 text-sm font-medium text-foreground border border-border px-5 py-2.5 rounded-lg hover:bg-white/50 transition-colors">
                 <GraduationCap className="w-3.5 h-3.5" />Meet our alumni
               </Link>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8">
-              {[
-                [CalendarCheck, "Visible sessions"],
-                [ClipboardCheck, "Shared notes"],
-                [TrendingUp, "Progress tracked"],
-              ].map(([Icon, label]) => (
-                <div key={label} className="flex items-center gap-2 text-xs text-[#353E43]/75">
-                  <Icon className="w-4 h-4 text-[#708090] flex-shrink-0" />
-                  <span>{label}</span>
-                </div>
-              ))}
             </div>
           </div>
           <div className="max-w-2xl lg:justify-self-end">
@@ -166,26 +145,8 @@ export default function About() {
         </div>
       </section>
 
-      {/* Proof strip */}
-      <section className="border-b border-border bg-white">
-        <div className="max-w-6xl mx-auto px-6 sm:px-10 py-6 grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-8">
-          <div>
-            <p className="text-2xl font-display font-bold text-[#353E43]">One place</p>
-            <p className="text-xs text-muted-foreground mt-1">for students, tutors, sessions, and outcomes</p>
-          </div>
-          <div>
-            <p className="text-2xl font-display font-bold text-[#353E43]">Every session</p>
-            <p className="text-xs text-muted-foreground mt-1">captured with notes and next steps</p>
-          </div>
-          <div>
-            <p className="text-2xl font-display font-bold text-[#353E43]">Longitudinal</p>
-            <p className="text-xs text-muted-foreground mt-1">support that follows students beyond tutoring</p>
-          </div>
-        </div>
-      </section>
-
       {/* Mission */}
-      <div className="max-w-3xl mx-auto px-6 sm:px-10 py-20 text-center">
+      <div className="max-w-3xl mx-auto px-6 sm:px-10 py-16 text-center">
         <Eyebrow>Our mission</Eyebrow>
         <h3 className="font-display font-semibold text-foreground text-2xl sm:text-3xl leading-snug mb-4">
           STEM subjects are some of the biggest gatekeepers to opportunity.
@@ -197,15 +158,15 @@ export default function About() {
 
       {/* How it works — a tailored view per role */}
       <div className="bg-white border-y border-border">
-        <div className="max-w-6xl mx-auto px-6 sm:px-10 py-20 text-center">
+        <div className="max-w-6xl mx-auto px-6 sm:px-10 py-16 text-center">
           <Eyebrow>How it works</Eyebrow>
           <h3 className="font-display font-semibold text-foreground text-2xl sm:text-3xl mb-3">One shared system, a tailored view for everyone</h3>
-          <p className="text-foreground/60 text-sm sm:text-base max-w-2xl mx-auto mb-12">
+          <p className="text-foreground/60 text-sm sm:text-base max-w-2xl mx-auto mb-10">
             Scheduling, curriculum, progress, and outcomes all live in one place — with the right tools surfaced for each person who logs in.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
             {KEY_FEATURES.map(({ Icon, role, img, caption, tags }) => (
-              <div key={role} className="bg-[#F4F3EF] border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col">
+              <div key={role} className="bg-background border border-border rounded-2xl overflow-hidden flex flex-col">
                 <div className="relative bg-white border-b border-border p-4">
                   <div className="w-full rounded-lg border border-border aspect-[16/10] overflow-hidden">
                     <img
@@ -245,8 +206,8 @@ export default function About() {
 
       {/* Featured story */}
       {featuredStory && (
-        <div className="bg-white border-y border-border">
-          <div className="max-w-3xl mx-auto px-6 sm:px-10 py-20 text-center">
+        <div>
+          <div className="max-w-3xl mx-auto px-6 sm:px-10 py-16 text-center">
             <Eyebrow>In their words</Eyebrow>
             <p className="font-display text-foreground text-xl sm:text-2xl leading-relaxed mb-6">
               &ldquo;{featuredStory.testimonial}&rdquo;
@@ -271,11 +232,12 @@ export default function About() {
       )}
 
       {/* Get involved */}
-      <div className="max-w-3xl mx-auto px-6 py-20 text-center flex flex-col items-center gap-4">
+      <div className="bg-white border-t border-border">
+      <div className="max-w-3xl mx-auto px-6 py-16 text-center flex flex-col items-center gap-4">
         <div className="flex items-center gap-1.5 text-primary text-sm font-medium">
           <HeartHandshake className="w-4 h-4" />For Tutoring Programs
         </div>
-        <h3 className="font-display font-semibold text-foreground text-2xl sm:text-1xl leading-snug">
+        <h3 className="font-display font-semibold text-foreground text-2xl leading-snug">
           Run a tutoring program supporting underserved students?
         </h3>
         <p className="text-foreground/70 text-sm sm:text-base max-w-md leading-relaxed">
@@ -286,6 +248,7 @@ export default function About() {
           className="flex items-center gap-1.5 text-sm font-medium bg-primary text-primary-foreground px-5 py-2.5 rounded-lg hover:bg-primary/90 transition-colors mt-1">
           <Mail className="w-3.5 h-3.5" />Request a pilot
         </Link>
+      </div>
       </div>
 
       {expanded && (

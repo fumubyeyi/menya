@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { LogIn, ChevronDown, UserCheck, GraduationCap, Menu, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../app/components/ui/dropdown-menu";
 import { GRADE_GROUPS, gradeGroupId } from "../lib/constants";
@@ -36,42 +36,45 @@ export default function PublicHeader() {
   const mobileLinkClass = "flex items-center gap-2.5 px-4 py-3 text-sm font-medium text-foreground hover:bg-muted transition-colors";
 
   return (
-    <header className="relative z-30 flex items-center justify-between gap-3 px-4 sm:px-10 py-4 sm:py-5">
-      <Link to="/about" className="flex items-center gap-2">
-        <img src="/logo.svg" alt="" className="w-11 h-11 flex-shrink-0" />
-        <span className="font-brand font-bold text-foreground text-2xl leading-none">Menya</span>
-      </Link>
+    // Same height, padding, logo size and white background as the signed-in top bar (AppShell).
+    <header className="relative z-30 flex items-center justify-between gap-3 px-5 lg:px-6 py-2.5 min-h-[65px] bg-card border-b border-border">
+      {/* Logo, then the page links on the left, as in the app's top bar */}
+      <div className="flex items-center gap-6 min-w-0">
+        <Link to="/about" className="flex items-center gap-2 flex-shrink-0">
+          <img src="/logo.svg" alt="" className="w-9 h-9 flex-shrink-0" />
+          <span className="font-brand font-bold text-foreground text-lg leading-none">Menya</span>
+        </Link>
+        <nav aria-label="Main" className="hidden md:flex items-center gap-1">
+          {[["/about", "About"], ["/contact", "Contact"]].map(([to, label]) => (
+            <NavLink key={to} to={to}
+              className={({ isActive }) => `px-3.5 py-2 rounded-full text-sm font-medium transition-colors ${isActive ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
 
-      {/* Desktop / tablet nav */}
-      <div className="hidden md:flex items-center gap-3 sm:gap-4 flex-wrap">
-        <Link to="/about" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-          About
-        </Link>
-        <Link to="/contact" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-          Contact
-        </Link>
+      {/* Desktop / tablet: Check-In and Sign In on the right */}
+      <div className="hidden md:flex items-center gap-2">
+        {/* Check-In: a menu of the two kiosks, styled like the app's Attendance menu */}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary transition-colors">
-              Check-In<ChevronDown className="w-3.5 h-3.5" />
-            </button>
+          <DropdownMenuTrigger
+            className="flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 data-[state=open]:bg-muted data-[state=open]:text-foreground">
+            Check-In <ChevronDown className="w-3.5 h-3.5" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem asChild>
-              <Link to="/kiosk/tutors" className="cursor-pointer">
-                <UserCheck />Tutor Check-In
-              </Link>
+          <DropdownMenuContent align="end" className="min-w-[10rem] rounded-lg">
+            <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground focus:bg-muted focus:text-foreground">
+              <Link to="/kiosk/tutors"><UserCheck />Tutor Check-In</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to={DEMO_STUDENT_KIOSK_HREF} className="cursor-pointer">
-                <GraduationCap />Student Check-In
-              </Link>
+            <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground focus:bg-muted focus:text-foreground">
+              <Link to={DEMO_STUDENT_KIOSK_HREF}><GraduationCap />Student Check-In</Link>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {/* Sign In, next to Check-In (it's temporary) */}
         <button
           onClick={() => navigate("/login")}
-          className="flex items-center gap-1.5 text-sm font-medium text-foreground border border-border px-4 py-2 rounded-lg hover:bg-white transition-colors"
+          className="flex items-center gap-1.5 text-sm font-medium text-foreground border border-border px-3.5 py-1.5 rounded-full hover:bg-muted transition-colors"
         >
           <LogIn className="w-3.5 h-3.5" />Sign In
         </button>

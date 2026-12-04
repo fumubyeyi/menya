@@ -1,9 +1,10 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Slate — a monochrome slate-gray system. Dark slate carries the primary
-     weight (buttons, headings, active nav); classic slate gray is the single
-     restrained accent. Cool off-white ground, gunmetal body copy. */
+  /* Slate — a monochrome slate-gray system with the app's teal as the
+     primary (buttons, links, focus), so the public pages, sign-in and kiosks
+     match the signed-in app. Classic slate gray is the restrained accent.
+     Cool off-white ground, gunmetal body copy. */
   --font-size: 16px;
   --background: #F1F4F5;
   --foreground: #353E43;
@@ -11,7 +12,7 @@
   --card-foreground: #353E43;
   --popover: #FFFFFF;
   --popover-foreground: #353E43;
-  --primary: #2F4F4F;
+  --primary: #0F7A6C;
   --primary-foreground: #FFFFFF;
   --secondary: #E4EDF1;
   --secondary-foreground: #2F4F4F;
@@ -39,7 +40,7 @@
   --switch-background: #B8C4CA;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #2F4F4F;
+  --ring: #0F7A6C;
   --chart-1: #2F4F4F;
   --chart-2: #708090;
   --chart-3: #90A4AE;
@@ -108,7 +109,7 @@
 /* Teal primary, shared by every signed-in role (student-, tutor- and
    program-theme), so calls to action and the active page look the same
    everywhere. A livelier teal from the brand's green-slate family; white
-   text on it is 5.2:1. The slate in :root stays for public pages and login. */
+   text on it is 5.2:1. :root uses the same teal for the public pages. */
 .student-theme,
 .tutor-theme,
 .program-theme {

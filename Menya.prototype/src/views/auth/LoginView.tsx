@@ -19,6 +19,9 @@ import { students } from "../../data";
 import type { Role } from "../../types";
 import { PROGRAM_STAFF } from "../../lib/constants";
 
+// One calm colour for the three role icons: the app's teal primary.
+const ROLE_ICON = "#0F7A6C";
+
 const ROLE_OPTIONS: {
   role: Role;
   label: string;
@@ -31,7 +34,7 @@ const ROLE_OPTIONS: {
     label: "Student",
     Icon: GraduationCap,
     description: "View your progress, sessions & assignments",
-    color: "#059669",
+    color: ROLE_ICON,
   },
   {
     role: "tutor",
@@ -39,14 +42,14 @@ const ROLE_OPTIONS: {
     Icon: UserCheck,
     description:
       "Manage students, schedule & search curriculum",
-    color: "#3B82F6",
+    color: ROLE_ICON,
   },
   {
     role: "program",
     label: "Program Staff",
     Icon: Briefcase,
     description: "Org-wide oversight, accounts & analytics",
-    color: "#F0981E",
+    color: ROLE_ICON,
   },
 ];
 
@@ -105,13 +108,13 @@ function CreateAccountModal({
         onClick={onClose}
       />
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
-          <h2 className="font-semibold text-gray-900 text-lg">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-border">
+          <h2 className="font-semibold text-foreground text-lg">
             Create Account
           </h2>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -123,36 +126,36 @@ function CreateAccountModal({
               <CheckCircle2 className="w-7 h-7 text-emerald-600" />
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900 text-base">
+              <h3 className="font-semibold text-foreground text-base">
                 Account Created
               </h3>
-              <p className="text-sm text-gray-500 mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 {name} can now sign in as a {accountRole}
               </p>
             </div>
-            <div className="w-full p-4 bg-gray-50 rounded-xl border border-gray-200 text-left">
-              <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest mb-2">
+            <div className="w-full p-4 bg-muted rounded-xl border border-border text-left">
+              <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-2">
                 Login Credentials
               </p>
-              <p className="text-sm font-mono text-gray-700">
-                <span className="text-gray-400">Email</span>{" "}
+              <p className="text-sm font-mono text-foreground">
+                <span className="text-muted-foreground">Email</span>{" "}
                 {email}
               </p>
-              <p className="text-sm font-mono text-gray-700 mt-1">
-                <span className="text-gray-400">Pwd </span>{" "}
+              <p className="text-sm font-mono text-foreground mt-1">
+                <span className="text-muted-foreground">Pwd </span>{" "}
                 {generatedPwd}
               </p>
             </div>
             <div className="flex gap-3 mt-2">
               <button
                 onClick={() => setStep("form")}
-                className="px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                className="px-4 py-2 border border-border rounded-lg text-sm text-foreground hover:bg-muted transition-colors"
               >
                 Create Another
               </button>
               <button
                 onClick={onClose}
-                className="px-4 py-2 bg-[#2F4F4F] text-white rounded-lg text-sm font-semibold hover:bg-[#2F4F4F]/90 transition-colors"
+                className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors"
               >
                 Done
               </button>
@@ -166,7 +169,7 @@ function CreateAccountModal({
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
               {/* Role toggle */}
               <div>
-                <label className="text-[11px] font-mono text-gray-400 uppercase tracking-wider block mb-2">
+                <label className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider block mb-2">
                   Account Type
                 </label>
                 <div className="flex gap-2">
@@ -175,7 +178,7 @@ function CreateAccountModal({
                       key={r}
                       type="button"
                       onClick={() => setAccountRole(r)}
-                      className={`flex-1 py-2.5 rounded-lg text-sm font-semibold border transition-colors capitalize ${accountRole === r ? "bg-[#2F4F4F] text-white border-[#2F4F4F]" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}
+                      className={`flex-1 py-2.5 rounded-lg text-sm font-semibold border transition-colors capitalize ${accountRole === r ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted"}`}
                     >
                       {r}
                     </button>
@@ -184,7 +187,7 @@ function CreateAccountModal({
               </div>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-mono text-gray-400 uppercase tracking-wider">
+                <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
                   Full Name *
                 </span>
                 <input
@@ -192,12 +195,12 @@ function CreateAccountModal({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Jordan Rivera"
-                  className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#2F4F4F]/25"
+                  className="px-3 py-2.5 border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25"
                 />
               </label>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-mono text-gray-400 uppercase tracking-wider">
+                <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
                   Email Address *
                 </span>
                 <input
@@ -206,19 +209,19 @@ function CreateAccountModal({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="jordan@school.edu"
-                  className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#2F4F4F]/25"
+                  className="px-3 py-2.5 border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25"
                 />
               </label>
 
               {accountRole === "student" && (
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-mono text-gray-400 uppercase tracking-wider">
+                  <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
                     Grade
                   </span>
                   <select
                     value={grade}
                     onChange={(e) => setGrade(e.target.value)}
-                    className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#2F4F4F]/25 cursor-pointer"
+                    className="px-3 py-2.5 border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 cursor-pointer"
                   >
                     {[
                       "5",
@@ -237,7 +240,7 @@ function CreateAccountModal({
               )}
 
               <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-mono text-gray-400 uppercase tracking-wider">
+                <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
                   Courses
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -246,7 +249,7 @@ function CreateAccountModal({
                       key={s}
                       type="button"
                       onClick={() => toggleCourse(s)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${courses.includes(s) ? "bg-[#2F4F4F]/10 border-[#2F4F4F]/40 text-[#2F4F4F]" : "border-gray-200 text-gray-500 hover:border-gray-300"}`}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${courses.includes(s) ? "bg-primary/10 border-primary/40 text-primary" : "border-border text-muted-foreground hover:border-primary/40"}`}
                     >
                       {s}
                     </button>
@@ -254,17 +257,17 @@ function CreateAccountModal({
                 </div>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-gray-100">
+            <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-border">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                className="px-4 py-2.5 border border-border rounded-lg text-sm text-foreground hover:bg-muted transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2.5 bg-[#2F4F4F] text-white rounded-lg text-sm font-semibold hover:bg-[#2F4F4F]/90 transition-all flex items-center gap-2"
+                className="px-5 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:bg-primary/90 transition-all flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" />
                 Create Account
@@ -343,9 +346,7 @@ export default function LoginView() {
   };
 
   return (
-    <div
-      className="min-h-screen bg-[#F1F4F5]"
-    >
+    <div className="min-h-screen bg-background flex flex-col">
       {showCreateModal && (
         <CreateAccountModal
           onClose={() => setShowCreateModal(false)}
@@ -355,8 +356,8 @@ export default function LoginView() {
       <PublicHeader />
 
       {/* Sign-in hero */}
-      <section className="border-y border-[#708090]/35 bg-[#F1F4F5]">
-        <div className="max-w-6xl mx-auto px-6 sm:px-10 py-12 sm:py-16 grid lg:grid-cols-[1fr_0.8fr] gap-10 lg:gap-16 items-center">
+      <section className="flex-1">
+        <div className="w-full max-w-6xl mx-auto px-6 sm:px-10 py-12 sm:py-16 grid lg:grid-cols-[1fr_0.8fr] gap-10 lg:gap-16 items-start">
           <div className="max-w-xl">
             <HeroIntro />
           </div>
@@ -378,7 +379,7 @@ export default function LoginView() {
                     setSelectedRole(role);
                     setError("");
                   }}
-                  className={`flex flex-col items-center gap-2 p-2 rounded-xl border-2 text-center transition-all ${selectedRole === role ? "border-primary bg-[#F1F4F5] shadow-sm" : "border-transparent bg-[#F1F4F5] hover:border-border"}`}
+                  className={`flex flex-col items-center gap-2 p-2 rounded-xl border-2 text-center transition-all ${selectedRole === role ? "border-primary bg-primary/5 shadow-sm" : "border-transparent bg-muted/60 hover:border-border"}`}
                 >
                   <div
                     className="w-5 h-5 rounded-xl flex items-center justify-center"
