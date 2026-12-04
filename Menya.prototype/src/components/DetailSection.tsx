@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 // One section of a Student or Tutor profile page: an outlined card with a
-// heading, an optional note under it and an optional action on the right.
+// heading, an optional note under it and an optional action on the right
+// (it drops below the heading when there isn't room).
 // `flush` drops the body padding so a table can run edge to edge.
 export default function DetailSection({ title, note, action, flush = false, children, id }: {
   title: string;
@@ -13,7 +14,7 @@ export default function DetailSection({ title, note, action, flush = false, chil
 }) {
   return (
     <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className="bg-card border border-border rounded-xl overflow-hidden">
-      <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3">
         <div className="min-w-0">
           <h2 id={id ? `${id}-title` : undefined} className="text-sm font-semibold text-foreground">{title}</h2>
           {note && <p className="text-xs text-muted-foreground mt-0.5">{note}</p>}

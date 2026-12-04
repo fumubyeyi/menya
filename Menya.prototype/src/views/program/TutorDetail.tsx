@@ -2,14 +2,15 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, Pencil } from "lucide-react";
 import CourseTag from "../../components/CourseTag";
-import ProfileBanner from "../../components/ProfileBanner";
-import AddTutorModal from "../../components/AddTutorModal";
 import SessionStatusPill from "../../components/SessionStatusPill";
-import DetailSection, { FactList, detailTable as t } from "../../components/DetailSection";
+import AddTutorModal from "../../components/AddTutorModal";
+import PersonaCard, { editBtn } from "../../components/PersonaCard";
+import DetailSection, { detailTable as t } from "../../components/DetailSection";
 import { useTutors } from "../../context/TutorsContext";
 import { useSessions } from "../../context/SessionsContext";
 import { useRecurringSlots } from "../../context/RecurringSlotsContext";
-import { formatTime12h, gradesSummary, shortDate, weekdayName } from "../../lib/constants";
+import { formatTime12h, getCourseIcon, gradesSummary, shortDate, weekdayName } from "../../lib/constants";
+import { subjectColor, subjectTint } from "../../lib/subject";
 import { bySessionStart, bySessionStartDesc, sessionDayISO } from "../../lib/sessionOrder";
 import type { Session } from "../../types";
 
@@ -19,16 +20,16 @@ const PAST_SHOWN = 5;
 // Local calendar date (toISOString() is UTC, a day ahead in US evenings).
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-// A tutor's profile for Program: what they have coming up, the weekly slots
-// they're on, and recent sessions up front; a read-only details card on the
-// right whose Edit opens the tutor dialog.
+// A tutor's profile for Program: their persona card (Edit opens the tutor dialog),
+// then what they have coming up, the weekly slots they're on and recent
+// sessions.
 export default function TutorDetail() {
   const { id } = useParams<{ id: string }>();
   const { tutors } = useTutors();
   const { sessions } = useSessions();
   const { recurringSlots } = useRecurringSlots();
-  const [editing, setEditing] = useState(false);
   const [showAllPast, setShowAllPast] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const back = (
     <Link to="/program/tutors" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -45,7 +46,6 @@ export default function TutorDetail() {
   );
 
   const name = `${tutor.firstName} ${tutor.lastName}`;
-  const gradeRange = tutor.grades.length ? `Grades ${Math.min(...tutor.grades)}–${Math.max(...tutor.grades)}` : "No grades set";
   const today = todayISO();
   const withDay = sessions
     .filter((s) => s.tutorId === tutor.id)
@@ -66,8 +66,7 @@ export default function TutorDetail() {
     </>
   );
 
-  // Past sessions leave out Status: seed data keeps them "scheduled".
-  const sessionTable = (rows: { s: Session; day: string | null }[], showStatus = true) => (
+  const sessionTable = (rows: { s: Session; day: string | null }[]) => (
     <div className="overflow-x-auto">
       <table className={`${t.table} min-w-[36rem]`}>
         <thead><tr className={t.headRow}>
@@ -75,7 +74,7 @@ export default function TutorDetail() {
           <th scope="col" className={t.th}>Student or group</th>
           <th scope="col" className={t.th}>Course</th>
           <th scope="col" className={t.th}>Where</th>
-          {showStatus && <th scope="col" className={`${t.th} text-right`}>Status</th>}
+          <th scope="col" className={`${t.th} text-right`}>Status</th>
         </tr></thead>
         <tbody className="divide-y divide-border">
           {rows.map(({ s, day }) => (
@@ -84,7 +83,7 @@ export default function TutorDetail() {
               <td className={`${t.td} text-foreground`}>{s.student}</td>
               <td className={t.td}><CourseTag course={s.course} /></td>
               <td className={`${t.td} text-muted-foreground whitespace-nowrap`}>{s.location === "in-person" ? "In person" : "Online"}</td>
-              {showStatus && <td className={`${t.td} text-right`}><SessionStatusPill status={s.status} /></td>}
+              <td className={`${t.td} text-right`}><SessionStatusPill status={s.status} /></td>
             </tr>
           ))}
         </tbody>
@@ -93,102 +92,90 @@ export default function TutorDetail() {
   );
 
   return (
-    <div className="p-6 space-y-5 max-w-screen-xl mx-auto">
-      {back}
+    // Like My Schedule: on wide screens the page breaks out of <main>'s
+    // padding and sets its own, with Past sessions as a card on the right.
+    // Phones keep the stacked cards.
+    <div className="p-6 lg:p-0 lg:-mx-6 lg:-my-5 lg:flex lg:min-h-[calc(100%+2.5rem)]">
+      <div className="flex-1 min-w-0 space-y-5 lg:px-12 lg:py-11">
+        {back}
 
-      <ProfileBanner
-        name={name}
-        subtitle={tutor.profession ?? "No title set"}
-        badges={
-          <>
-            <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-muted text-foreground">{gradeRange}</span>
-            {tutor.courses.map((c) => <CourseTag key={c} course={c} />)}
-          </>
-        }
-      />
+        <PersonaCard
+          name={name}
+          role={tutor.profession}
+          facts={[
+            { label: "Grades", value: tutor.grades.join(", ") },
+            { label: "Courses", value: tutor.courses.join(", ") },
+            // Their saved preference (Recurring slots shows the days they're on).
+            { label: "Preferred days", value: tutor.preferredDays?.join(", ") },
+          ]}
+          about={tutor.description}
+          actions={<button onClick={() => setEditing(true)} className={editBtn}><Pencil className="w-3.5 h-3.5" /> Edit</button>}
+        />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-        {/* Main: coming up, weekly slots, past sessions */}
-        <div className="lg:col-span-2 space-y-5 min-w-0">
-          <DetailSection id="upcoming" title="Coming up" flush
-            note={upcoming.length === 0 ? undefined : `${upcoming.length} session${upcoming.length === 1 ? "" : "s"} from today on`}>
-            {upcoming.length === 0
-              ? <p className="px-5 pb-5 text-sm text-muted-foreground">Nothing booked yet.</p>
-              : sessionTable(upcoming)}
-          </DetailSection>
+        <DetailSection id="upcoming" title="Coming up" flush
+          note={upcoming.length === 0 ? undefined : `${upcoming.length} session${upcoming.length === 1 ? "" : "s"} from today on`}>
+          {upcoming.length === 0
+            ? <p className="px-5 pb-5 text-sm text-muted-foreground">Nothing booked yet.</p>
+            : sessionTable(upcoming)}
+        </DetailSection>
 
-          <DetailSection id="slots" title="Recurring slots" flush
-            note="The weekly in-person groups this tutor is on."
-            action={<Link to="/program/schedule" className="text-xs font-semibold text-primary hover:underline whitespace-nowrap">Manage on Schedule</Link>}>
-            {slots.length === 0 ? (
-              <p className="px-5 pb-5 text-sm text-muted-foreground">Not on any recurring slot.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className={`${t.table} min-w-[24rem]`}>
-                  <thead><tr className={t.headRow}>
-                    <th scope="col" className={t.th}>Day</th>
-                    <th scope="col" className={t.th}>Time</th>
-                    <th scope="col" className={t.th}>Group</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-border">
-                    {slots.map((slot) => (
-                      <tr key={slot.id}>
-                        <td className={`${t.td} text-foreground`}>{slot.day}</td>
-                        <td className={`${t.td} font-mono text-foreground whitespace-nowrap`}>{formatTime12h(slot.time)}</td>
-                        <td className={`${t.td} text-foreground`}>{gradesSummary(slot.grades)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </DetailSection>
-
-          <DetailSection id="past" title="Past sessions" flush
-            note={past.length === 0 ? undefined : `${past.length} session${past.length === 1 ? "" : "s"}, newest first`}>
-            {past.length === 0 ? (
-              <p className="px-5 pb-5 text-sm text-muted-foreground">No past sessions.</p>
-            ) : (
-              <>
-                {sessionTable(pastShown, false)}
-                {past.length > PAST_SHOWN && (
-                  <div className="px-5 py-2.5 border-t border-border">
-                    <button onClick={() => setShowAllPast((v) => !v)} className="text-xs font-semibold text-primary hover:underline">
-                      {showAllPast ? "Show fewer" : `Show all ${past.length}`}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </DetailSection>
-        </div>
-
-        {/* Side: details (Edit opens the tutor dialog) */}
-        <div className="space-y-5 min-w-0">
-          <DetailSection id="details" title="Details"
-            action={
-              <button onClick={() => setEditing(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary border border-primary/40 hover:bg-primary/5 transition-colors">
-                <Pencil className="w-3.5 h-3.5" /> Edit
-              </button>
-            }>
-            <FactList facts={[
-              { label: "Title", value: tutor.profession ?? <span className="text-muted-foreground">Not set</span> },
-              { label: "Grades", value: tutor.grades.join(", ") || "None" },
-              { label: "Courses", value: tutor.courses.join(", ") || "None" },
-              // The tutor's own saved preference (the Recurring slots card
-              // shows the days they're actually assigned).
-              { label: "Preferred days", value: tutor.preferredDays?.length ? tutor.preferredDays.join(", ") : <span className="text-muted-foreground">Not set</span> },
-            ]} />
-            {tutor.description && (
-              <div className="mt-4 pt-4 border-t border-border">
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">About</h3>
-                <p className="text-sm text-foreground leading-relaxed">{tutor.description}</p>
-              </div>
-            )}
-          </DetailSection>
-        </div>
+        <DetailSection id="slots" title="Recurring slots" flush
+          note="The weekly in-person groups this tutor is on."
+          action={<Link to="/program/schedule" className="text-xs font-semibold text-primary hover:underline whitespace-nowrap">Manage on Schedule</Link>}>
+          {slots.length === 0 ? (
+            <p className="px-5 pb-5 text-sm text-muted-foreground">Not on any recurring slot.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className={`${t.table} min-w-[24rem]`}>
+                <thead><tr className={t.headRow}>
+                  <th scope="col" className={t.th}>Day</th>
+                  <th scope="col" className={t.th}>Time</th>
+                  <th scope="col" className={t.th}>Group</th>
+                </tr></thead>
+                <tbody className="divide-y divide-border">
+                  {slots.map((slot) => (
+                    <tr key={slot.id}>
+                      <td className={`${t.td} text-foreground`}>{slot.day}</td>
+                      <td className={`${t.td} font-mono text-foreground whitespace-nowrap`}>{formatTime12h(slot.time)}</td>
+                      <td className={`${t.td} text-foreground`}>{gradesSummary(slot.grades)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </DetailSection>
       </div>
+
+      {/* Past sessions, newest first: a card on the right, the same as the
+          student's Past sessions on My Schedule. */}
+      <section id="past" className="mt-5 lg:mt-11 lg:mr-8 lg:mb-11 lg:self-start lg:w-80 xl:w-96 flex-shrink-0 bg-card border border-border rounded-xl p-5">
+        <h2 className="text-lg font-display font-bold text-foreground mb-3">Past sessions</h2>
+        {past.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No past sessions.</p>
+        ) : (
+          <div className="divide-y divide-border">
+            {pastShown.map(({ s, day }) => (
+              <div key={s.id} className="py-3 first:pt-0 last:pb-0 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: subjectTint(s.course) }}>
+                  <span style={{ color: subjectColor(s.course) }}>{getCourseIcon(s.course)}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground truncate">{s.student}</p>
+                  <p className="text-[11px] font-mono text-muted-foreground">{s.course} · {s.location === "in-person" ? "In person" : "Online"}</p>
+                </div>
+                <p className="text-[11px] font-mono text-muted-foreground self-start mt-0.5 whitespace-nowrap">{day ? shortDate(day) : s.time}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {past.length > PAST_SHOWN && (
+          <button onClick={() => setShowAllPast((v) => !v)} className="mt-3 text-sm font-semibold text-primary hover:underline">
+            {showAllPast ? "Show less" : `Show all ${past.length}`}
+          </button>
+        )}
+      </section>
+
       {editing && <AddTutorModal tutor={tutor} onClose={() => setEditing(false)} />}
     </div>
   );
