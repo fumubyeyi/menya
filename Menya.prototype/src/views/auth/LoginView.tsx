@@ -17,6 +17,7 @@ import { useTutors } from "../../context/TutorsContext";
 import { useStudents } from "../../context/StudentsContext";
 import { students } from "../../data";
 import type { Role } from "../../types";
+import { PROGRAM_STAFF } from "../../lib/constants";
 
 const ROLE_OPTIONS: {
   role: Role;
@@ -55,10 +56,6 @@ const ROLE_HOME: Record<Role, string> = {
   program: "/program/dashboard",
 };
 
-const PROGRAM_STAFF: Record<"staff" | "admin", { name: string; email: string }> = {
-  staff: { name: "Taylor Reed",    email: "taylor.reed@menya.example.org" },
-  admin: { name: "Jordan Alvarez", email: "jordan.alvarez@menya.example.org" },
-};
 
 // ── Create Account Modal ──────────────────────────────────────────────────────
 function CreateAccountModal({

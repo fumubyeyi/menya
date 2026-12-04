@@ -35,6 +35,9 @@ interface TutorsContextValue {
   addTutor: (tutor: NewTutor) => void;
   addTutors: (tutors: NewTutor[]) => void;
   updateTutor: (tutor: Tutor) => void;
+  // Takes the tutor out of the directory (Program > Tutors). Saved like any
+  // other change, so it lasts after a reload.
+  removeTutor: (id: number) => void;
 }
 
 const TutorsContext = createContext<TutorsContextValue | null>(null);
@@ -61,8 +64,14 @@ export function TutorsProvider({ children }: { children: ReactNode }) {
     setRecords(next);
   };
 
+  const removeTutor = (id: number) => {
+    const next = records.filter((t) => t.id !== id);
+    localStorage.setItem(TUTORS_KEY, JSON.stringify(next));
+    setRecords(next);
+  };
+
   return (
-    <TutorsContext.Provider value={{ tutors: records, addTutor, addTutors, updateTutor }}>
+    <TutorsContext.Provider value={{ tutors: records, addTutor, addTutors, updateTutor, removeTutor }}>
       {children}
     </TutorsContext.Provider>
   );

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { ArrowLeft, Pencil, Mail, Phone, Linkedin, ExternalLink, Sparkles, HeartHandshake, TrendingUp, Flame, BookOpen } from "lucide-react";
 import Avatar from "../../components/Avatar";
 import EditAlumniModal from "../../components/EditAlumniModal";
+import DetailSection, { FactList, detailTable as t } from "../../components/DetailSection";
 import { students } from "../../data";
 import { useAlumni } from "../../context/AlumniContext";
 import { alumniOutcomeMeta, followUpStatusMeta, exitReasonMeta, verificationMeta } from "../../lib/constants";
@@ -10,13 +11,21 @@ import type { AlumniRecord, ExitReason } from "../../types";
 
 export default function AlumniDetail() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { alumni, updateAlumnus } = useAlumni();
   const [editing, setEditing] = useState(false);
 
+  const back = (
+    <Link to="/program/alumni/directory" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+      <ArrowLeft className="w-4 h-4" /> Alumni
+    </Link>
+  );
+
   const alumnus = alumni.find((a) => a.id === Number(id));
   if (!alumnus) return (
-    <div className="p-6 text-muted-foreground">Alumnus not found.</div>
+    <div className="p-6 max-w-screen-xl mx-auto space-y-3">
+      {back}
+      <p className="text-muted-foreground">Alumni record not found.</p>
+    </div>
   );
 
   const outcomeMeta   = alumniOutcomeMeta[alumnus.outcome];
@@ -33,13 +42,10 @@ export default function AlumniDetail() {
 
   return (
     <div className="p-6 space-y-5 max-w-screen-xl mx-auto">
-      {/* Back */}
-      <button onClick={() => navigate(-1)} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-        <ArrowLeft className="w-4 h-4" /> Back to Alumni
-      </button>
+      {back}
 
-      {/* Hero Banner */}
-      <div className="rounded-xl overflow-hidden border border-border" style={{ background: "linear-gradient(135deg, #2F4F4F 0%, #1E2B2B 100%)" }}>
+      {/* Hero banner: deep teal (the program primary, darkened) so white text reads in light and dark */}
+      <div className="rounded-xl overflow-hidden border border-border" style={{ background: "linear-gradient(135deg, #0F5F55 0%, #0B2A26 100%)" }}>
         <div className="p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
           <Avatar name={alumnus.name} size={16} />
           <div className="flex-1 min-w-0">
@@ -67,7 +73,7 @@ export default function AlumniDetail() {
               )}
             </div>
           </div>
-          <button onClick={() => setEditing(true)} className="flex items-center gap-1.5 text-white text-sm font-medium px-4 py-2 rounded-lg bg-[#2F4F4F] hover:bg-[#2F4F4F]/90 transition-colors">
+          <button onClick={() => setEditing(true)} className="flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg bg-white text-[#0B2A26] hover:bg-white/90 transition-colors">
             <Pencil className="w-4 h-4" /> Edit Record
           </button>
         </div>
@@ -93,105 +99,89 @@ export default function AlumniDetail() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Main column */}
-        <div className="lg:col-span-2 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        {/* Main: their words, check-ins (table), notes */}
+        <div className="lg:col-span-2 space-y-5 min-w-0">
           {alumnus.isSuccessStory && alumnus.testimonial && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-              <h2 className="text-sm font-semibold text-amber-900 mb-1.5 flex items-center gap-1.5"><Sparkles className="w-4 h-4" />In Their Words</h2>
-              <p className="text-sm text-amber-900/90 italic">&ldquo;{alumnus.testimonial}&rdquo;</p>
-            </div>
+            // A white card with an amber edge, like the attention boxes elsewhere.
+            <figure className="bg-card border border-border border-l-4 border-l-amber-500 rounded-xl p-5">
+              <figcaption className="text-sm font-semibold text-foreground mb-1.5 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-500" aria-hidden />In their words
+              </figcaption>
+              <blockquote className="text-sm text-foreground italic leading-relaxed">&ldquo;{alumnus.testimonial}&rdquo;</blockquote>
+            </figure>
           )}
 
-          {/* Check-in timeline */}
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h2 className="text-sm font-semibold text-foreground mb-3">Check-In Timeline</h2>
+          <DetailSection id="check-ins" title="Check-ins" flush
+            note={alumnus.checkIns.length ? `${alumnus.checkIns.length} since leaving the program, oldest first` : undefined}>
             {alumnus.checkIns.length === 0 ? (
-              <p className="text-sm text-muted-foreground italic">No dated check-ins logged yet.</p>
+              <p className="px-5 pb-5 text-sm text-muted-foreground">No check-ins logged yet. Add one with Edit Record.</p>
             ) : (
-              <div className="relative pl-5 space-y-5">
-                <div className="absolute left-[7px] top-1.5 bottom-1.5 w-px bg-border" />
-                {alumnus.checkIns.map((c, i) => {
-                  const cMeta  = alumniOutcomeMeta[c.outcome];
-                  const cvMeta = verificationMeta[c.verification];
-                  return (
-                    <div key={i} className="relative">
-                      <div className="absolute -left-5 top-1 w-3.5 h-3.5 rounded-full bg-primary border-2 border-card" />
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="text-sm font-semibold text-foreground">{c.timeframe} · {c.date}</span>
-                        <div className="flex items-center gap-1.5">
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono inline-flex items-center gap-1 ${cMeta.cls}`}>
-                            <cMeta.Icon className="w-2.5 h-2.5" />{cMeta.label}
-                          </span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono inline-flex items-center gap-1 ${cvMeta.cls}`}>
-                            <cvMeta.Icon className="w-2.5 h-2.5" />{cvMeta.label}
-                          </span>
-                        </div>
-                      </div>
-                      {c.note && <p className="text-xs text-muted-foreground mt-1">{c.note}</p>}
-                    </div>
-                  );
-                })}
+              <div className="overflow-x-auto">
+                <table className={`${t.table} min-w-[36rem]`}>
+                  <thead><tr className={t.headRow}>
+                    <th scope="col" className={t.th}>When</th>
+                    <th scope="col" className={t.th}>Date</th>
+                    <th scope="col" className={t.th}>Outcome</th>
+                    <th scope="col" className={t.th}>Note</th>
+                  </tr></thead>
+                  <tbody className="divide-y divide-border">
+                    {alumnus.checkIns.map((c, i) => {
+                      const cMeta  = alumniOutcomeMeta[c.outcome];
+                      return (
+                        <tr key={i} className="align-top">
+                          <td className={`${t.td} whitespace-nowrap font-medium text-foreground`}>{c.timeframe}</td>
+                          <td className={`${t.td} whitespace-nowrap font-mono text-foreground`}>{c.date}</td>
+                          <td className={t.td}>
+                            <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold inline-flex items-center gap-1 whitespace-nowrap ${cMeta.cls}`}>
+                              {cMeta.label}
+                            </span>
+                          </td>
+                          <td className={`${t.td} text-muted-foreground`}>{c.note ?? ""}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
-          </div>
+          </DetailSection>
 
-          {alumnus.notes && (
-            <div className="bg-card border border-border rounded-xl p-4">
-              <h2 className="text-sm font-semibold text-foreground mb-1.5">Follow-Up Notes</h2>
-              <p className="text-sm text-muted-foreground">{alumnus.notes}</p>
-            </div>
-          )}
+          <DetailSection id="notes" title="Follow-up notes">
+            {alumnus.notes
+              ? <p className="text-sm text-foreground leading-relaxed">{alumnus.notes}</p>
+              : <p className="text-sm text-muted-foreground">No notes yet.</p>}
+          </DetailSection>
         </div>
 
-        {/* Sidebar */}
-        <div className="space-y-4">
-          {student && (
-            <div className="bg-card border border-border rounded-xl p-4">
-              <h2 className="text-sm font-semibold text-foreground mb-3">Program Snapshot</h2>
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-sm text-foreground"><TrendingUp className="w-3.5 h-3.5 text-muted-foreground" />{student.progress}% final progress</div>
-                <div className="flex items-center gap-1.5 text-sm text-foreground"><BookOpen className="w-3.5 h-3.5 text-muted-foreground" />{student.sessions} sessions</div>
-                <div className="flex items-center gap-1.5 text-sm text-foreground"><Flame className="w-3.5 h-3.5 text-brand-amber" />{student.streak}d streak</div>
-              </div>
-              <p className="text-xs text-muted-foreground mt-2">{student.courses.join(", ")}</p>
-              <button onClick={() => navigate(`/program/students/${student.id}`)} className="mt-3 flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
-                <ExternalLink className="w-3 h-3" />View student profile
-              </button>
-            </div>
-          )}
-
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h2 className="text-sm font-semibold text-foreground mb-3">Quick Facts</h2>
-            <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Follow-up</span>
-                <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono inline-flex items-center gap-1 ${followUpMeta.cls}`}>
-                  <followUpMeta.Icon className="w-3 h-3" />{followUpMeta.label}
+        {/* Side: follow-up details, then how they did in the program */}
+        <div className="space-y-5 min-w-0">
+          <DetailSection id="details" title="Details">
+            <FactList facts={[
+              { label: "Follow-up", value: (
+                <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold inline-flex items-center gap-1 ${followUpMeta.cls}`}>
+                  <followUpMeta.Icon className="w-3 h-3" aria-hidden />{followUpMeta.label}
                 </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Last Contact</span>
-                <span className="text-foreground">{alumnus.lastContact}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Assigned Staff</span>
-                <span className="text-foreground">{alumnus.assignedStaff}</span>
-              </div>
-              {alumnus.institution && (
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{isCollege ? "Institution" : "Employer"}</span>
-                  <span className="text-foreground">{alumnus.institution}</span>
-                </div>
-              )}
-              {alumnus.fieldOfStudy && (
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{isCollege ? "Major" : "Field"}</span>
-                  <span className="text-foreground">{alumnus.fieldOfStudy}</span>
-                </div>
-              )}
-            </div>
-          </div>
+              ) },
+              { label: "Last contact", value: <span className="font-mono">{alumnus.lastContact}</span> },
+              { label: "Follow-up by", value: alumnus.assignedStaff },
+              ...(alumnus.institution ? [{ label: isCollege ? "Institution" : "Employer", value: alumnus.institution }] : []),
+              ...(alumnus.fieldOfStudy ? [{ label: isCollege ? "Major" : "Field", value: alumnus.fieldOfStudy }] : []),
+              { label: "High school", value: alumnus.hsGraduated ? "Graduated" : "Not yet" },
+            ]} />
+          </DetailSection>
+
+          {student && (
+            <DetailSection id="program" title="In the program"
+              action={<Link to={`/program/students/${student.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline whitespace-nowrap"><ExternalLink className="w-3 h-3" aria-hidden />Student profile</Link>}>
+              <FactList facts={[
+                { label: "Final progress", value: <span className="inline-flex items-center gap-1 font-mono"><TrendingUp className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />{student.progress}%</span> },
+                { label: "Sessions", value: <span className="inline-flex items-center gap-1 font-mono"><BookOpen className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />{student.sessions}</span> },
+                { label: "Streak", value: <span className="inline-flex items-center gap-1 font-mono"><Flame className="w-3.5 h-3.5 text-brand-amber" aria-hidden />{student.streak} day{student.streak === 1 ? "" : "s"}</span> },
+                { label: "Courses", value: student.courses.join(", ") },
+              ]} />
+            </DetailSection>
+          )}
         </div>
       </div>
 

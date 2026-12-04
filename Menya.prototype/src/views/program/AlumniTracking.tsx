@@ -1,39 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
-import { Search, GraduationCap, TrendingUp, AlertTriangle, Pencil, ExternalLink, Download, BadgeCheck, Sparkles, HeartHandshake, Building2 } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import Avatar from "../../components/Avatar";
+import { Link, useSearchParams } from "react-router";
+import { TrendingUp, AlertTriangle, Download, BadgeCheck, Sparkles, X, ChevronDown, ChevronRight } from "lucide-react";
+import {
+  createColumnHelper, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
+  type FilterFn, type PaginationState, type SortingState,
+} from "@tanstack/react-table";
+import { BarChart, Bar, Cell, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import EditAlumniModal from "../../components/EditAlumniModal";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import StatTile from "../../components/StatTile";
+import DetailSection, { detailTable as t } from "../../components/DetailSection";
+import FilterSelect from "../../components/FilterSelect";
+import SortableTable, { RowActions, SearchBox, Toolbar } from "../../components/SortableTable";
 import { students } from "../../data";
 import { useAlumni } from "../../context/AlumniContext";
-import { alumniOutcomeMeta, followUpStatusMeta, exitReasonMeta, verificationMeta } from "../../lib/constants";
-import type { AlumniRecord, ExitReason, AlumniOutcome, FollowUpStatus } from "../../types";
-import { PageHeaderSubtitle } from "../../context/PageHeaderContext";
+import { alumniOutcomeMeta, followUpStatusMeta, exitReasonMeta } from "../../lib/constants";
+import type { AlumniRecord, AlumniOutcome, FollowUpStatus } from "../../types";
 
+// Filter options; "" (shown as the "All …" label) means no filter.
 const EXIT_OPTIONS: { value: string; label: string }[] = [
-  { value: "all",           label: "All Exits"           },
   { value: "graduated",     label: "Completed Program"   },
   { value: "left-program",  label: "Left Program"        },
 ];
+const OUTCOME_OPTIONS = (Object.keys(alumniOutcomeMeta) as AlumniOutcome[]).map((o) => ({ value: o, label: alumniOutcomeMeta[o].label }));
+const FOLLOWUP_OPTIONS = (Object.keys(followUpStatusMeta) as FollowUpStatus[]).map((f) => ({ value: f, label: followUpStatusMeta[f].label }));
 
-const OUTCOME_OPTIONS: { value: string; label: string }[] = [
-  { value: "all", label: "All Outcomes" },
-  ...(Object.keys(alumniOutcomeMeta) as AlumniOutcome[]).map((o) => ({ value: o, label: alumniOutcomeMeta[o].label })),
-];
-
-const FOLLOWUP_OPTIONS: { value: string; label: string }[] = [
-  { value: "all", label: "All Follow-ups" },
-  ...(Object.keys(followUpStatusMeta) as FollowUpStatus[]).map((f) => ({ value: f, label: followUpStatusMeta[f].label })),
-];
-
-// Right-side nav targets for the Insights tab — the Directory tab is a single
-// view (filters + table) and doesn't need in-page navigation.
-const SECTIONS: { id: string; label: string }[] = [
-  { id: "overview",   label: "Overview"     },
-  { id: "engagement", label: "Engagement"   },
-  { id: "cohort",     label: "Cohort Trend" },
-  { id: "outcomes",   label: "Outcomes"     },
-];
+// Follow-up order for sorting: the ones needing a call first.
+const FOLLOWUP_RANK: Record<FollowUpStatus, number> = { overdue: 0, "due-soon": 1, "up-to-date": 2 };
 
 type Tab = "insights" | "directory";
 
@@ -42,60 +35,92 @@ function csvEscape(value: string | number): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-export default function AlumniTracking() {
-  const navigate = useNavigate();
-  const { alumni, updateAlumnus } = useAlumni();
-  const [query, setQuery]     = useState("");
-  const [exit, setExit]       = useState("all");
-  const [outcome, setOutcome] = useState("all");
-  const [followUp, setFollowUp] = useState("all");
+// "Jun 10, 2026" -> sortable number (unparseable dates sort first).
+const contactTime = (label: string) => { const t = new Date(label).getTime(); return isNaN(t) ? 0 : t; };
+
+// The Dashboard tiles' icon colour.
+const TILE_COLOR = "#5E6B72";
+
+const pill = "text-[11px] px-2 py-0.5 rounded-full font-semibold inline-flex items-center gap-1 whitespace-nowrap";
+
+type Row = { alumnus: AlumniRecord };
+
+// Opened under an alumnus's row: their details as a one-row table. Check-ins
+// are on their full record (Open).
+function AlumniDetailsPanel({ alumnus: a }: { alumnus: AlumniRecord }) {
+  const isCollege = a.outcome.includes("college");
+  const th = "px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
+  const td = "px-3 py-2 text-foreground";
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  // Missing values leave the cell empty.
+  const none = null;
+  return (
+    <div className="ml-6 border border-border rounded-lg bg-card overflow-x-auto">
+      <table className="w-full text-sm">
+        <caption className="sr-only">{a.name}'s details</caption>
+        <thead className="bg-muted/40 border-b border-border">
+          <tr>
+            <th scope="col" className={`${th} pl-4`}>Left in</th>
+            <th scope="col" className={th}>High school</th>
+            <th scope="col" className={th}>Location</th>
+            <th scope="col" className={th}>{isCollege ? "Institution" : "Employer"}</th>
+            <th scope="col" className={th}>{isCollege ? "Major" : "Field"}</th>
+            <th scope="col" className={th}>Email</th>
+            <th scope="col" className={`${th} pr-4`}>Phone</th>
+          </tr>
+        </thead>
+        <tbody>
+          {/* One line per cell: every value has its own column. */}
+          <tr className="whitespace-nowrap">
+            <td className={`${td} pl-4`}>Grade {a.lastGrade}</td>
+            <td className={td}>{a.hsGraduated ? "Graduated" : "Not yet"}</td>
+            <td className={td}>{a.location}</td>
+            <td className={td}>{a.institution ?? none}</td>
+            <td className={td}>{a.fieldOfStudy ?? none}</td>
+            <td className={td}>{a.email ? <a href={`mailto:${a.email}`} onClick={stop} className="text-primary hover:underline">{a.email}</a> : none}</td>
+            <td className={`${td} pr-4`}>{a.phone ? <a href={`tel:${a.phone}`} onClick={stop} className="text-primary hover:underline font-mono">{a.phone}</a> : none}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const col = createColumnHelper<Row>();
+const nameIncludes: FilterFn<Row> = (row, _id, value: string) => !value || row.original.alumnus.name.toLowerCase().includes(value.trim().toLowerCase());
+
+// Insights and Directory are separate pages (Alumni menu in the top bar).
+export default function AlumniTracking({ view: tab }: { view: Tab }) {
+  const { alumni, updateAlumnus, removeAlumnus } = useAlumni();
   const [editing, setEditing] = useState<AlumniRecord | null>(null);
-  // Tab lives in the URL (?view=directory) so it's linkable and back-button aware —
-  // switched via <Link>, not a button-driven state toggle.
-  const [searchParams] = useSearchParams();
-  const tab: Tab = searchParams.get("view") === "directory" ? "directory" : "insights";
-  const [activeSection, setActiveSection] = useState(SECTIONS[0].id);
+  const [deleting, setDeleting] = useState<AlumniRecord | null>(null);
+  const [query, setQuery] = useState("");
+  // The alumnus whose details are open: one row at a time, so
+  // opening another row closes the first.
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
+  const toggleExpanded = (id: number) => setExpanded((prev) => (prev.has(id) ? new Set() : new Set([id])));
 
-  // Scrollspy for the right-side page nav — highlights whichever section is
-  // currently near the top of the scroll area as the user moves through the page.
-  // Re-runs on tab change since the Insights sections only mount on that tab.
-  useEffect(() => {
-    if (tab !== "insights") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActiveSection(visible[0].target.id);
-      },
-      { rootMargin: "-15% 0px -75% 0px", threshold: 0 }
-    );
-    SECTIONS.forEach((s) => {
-      const el = document.getElementById(s.id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, [tab]);
+  // Directory filters live in the URL (?followUp=overdue), so Insights can
+  // link straight to a filtered Directory, and back/forward work.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const exit = searchParams.get("exit") ?? "";
+  const outcome = searchParams.get("outcome") ?? "";
+  const followUp = searchParams.get("followUp") ?? "";
+  const setParam = (key: string, value: string) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (value) next.set(key, value); else next.delete(key);
+    return next;
+  }, { replace: true });
+  const clearFilters = () => { setQuery(""); setSearchParams({}, { replace: true }); };
 
-  const scrollToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const filtered = alumni.filter((a) => {
-    const matchName     = a.name.toLowerCase().includes(query.toLowerCase());
-    const matchExit     = exit === "all" || a.exitReason === exit;
-    const matchOutcome  = outcome === "all" || a.outcome === outcome;
-    const matchFollowUp = followUp === "all" || a.followUpStatus === followUp;
-    return matchName && matchExit && matchOutcome && matchFollowUp;
-  });
-
+  // ---- Insights numbers -------------------------------------------------
   const stemCount = alumni.filter((a) => alumniOutcomeMeta[a.outcome].isStem).length;
   const stemRate = alumni.length ? Math.round((stemCount / alumni.length) * 100) : 0;
   const overdueCount = alumni.filter((a) => a.followUpStatus === "overdue").length;
   const verifiedCount = alumni.filter((a) => a.verification === "verified").length;
 
-  // STEM outcome rate by exit cohort — the program-impact view funders care about:
-  // is the STEM rate trending up across cohorts, not just where it stands today.
+  // STEM outcome rate by exit cohort: is it trending up across cohorts, not
+  // just where it stands today.
   const cohortTrend = useMemo(() => {
     const years = Array.from(new Set(alumni.map((a) => a.exitYear))).sort();
     return years.map((year) => {
@@ -105,57 +130,125 @@ export default function AlumniTracking() {
     });
   }, [alumni]);
 
-  // Cross-reference outcomes with how each alumnus actually performed in the program,
-  // pulling their final progress straight from the live student roster.
-  const programLinked = useMemo(
-    () => alumni.flatMap((a) => {
-      const student = a.studentId ? students.find((s) => s.id === a.studentId) : undefined;
-      return student ? [{ alumnus: a, student }] : [];
-    }),
-    [alumni]
-  );
-  const avgProgress = (rows: typeof programLinked) =>
-    rows.length ? Math.round(rows.reduce((sum, r) => sum + r.student.progress, 0) / rows.length) : null;
-  const stemAvgProgress = avgProgress(programLinked.filter((r) => alumniOutcomeMeta[r.alumnus.outcome].isStem));
-  const otherAvgProgress = avgProgress(programLinked.filter((r) => !alumniOutcomeMeta[r.alumnus.outcome].isStem));
 
-  const successStoryCount = alumni.filter((a) => a.isSuccessStory).length;
-  const mentorCount = alumni.filter((a) => a.openToMentoring).length;
+  const outcomeBreakdown = useMemo(() => (Object.keys(alumniOutcomeMeta) as AlumniOutcome[])
+    .map((o) => ({ outcome: alumniOutcomeMeta[o].label, isStem: alumniOutcomeMeta[o].isStem, count: alumni.filter((a) => a.outcome === o).length }))
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count), [alumni]);
 
-  // Full outcome distribution — the cohort chart above only shows the binary STEM
-  // split, this shows where every alumnus actually landed, category by category.
-  const outcomeBreakdown = useMemo(() => {
-    return (Object.keys(alumniOutcomeMeta) as AlumniOutcome[]).map((o) => ({
-      outcome: alumniOutcomeMeta[o].label,
-      count: alumni.filter((a) => a.outcome === o).length,
-    })).filter((row) => row.count > 0);
-  }, [alumni]);
-
-  // Where alumni actually end up — useful for spotting partner institutions/employers worth deepening ties with.
+  // Where alumni end up: partner institutions/employers worth deepening ties with.
   const topInstitutions = useMemo(() => {
     const counts = new Map<string, number>();
-    alumni.forEach((a) => {
-      if (!a.institution) return;
-      counts.set(a.institution, (counts.get(a.institution) ?? 0) + 1);
-    });
-    return Array.from(counts.entries())
-      .map(([institution, count]) => ({ institution, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
+    alumni.forEach((a) => { if (a.institution) counts.set(a.institution, (counts.get(a.institution) ?? 0) + 1); });
+    return Array.from(counts.entries()).map(([institution, count]) => ({ institution, count }))
+      .sort((a, b) => b.count - a.count).slice(0, 5);
   }, [alumni]);
+
+  // ---- Directory table --------------------------------------------------
+  const data = useMemo<Row[]>(() => alumni
+    .filter((a) => (!exit || a.exitReason === exit) && (!outcome || a.outcome === outcome) && (!followUp || a.followUpStatus === followUp))
+    .map((alumnus) => ({ alumnus }))
+    .sort((a, b) => a.alumnus.name.localeCompare(b.alumnus.name)), [alumni, exit, outcome, followUp]);
+
+  const columns = useMemo(() => [
+    col.accessor((r) => r.alumnus.name, {
+      id: "name", header: "Name", filterFn: nameIncludes, sortDescFirst: false,
+      // The chevron shows the row opens their details (Open, in Actions, goes
+      // to their full record).
+      cell: ({ row }) => {
+        const a = row.original.alumnus;
+        const open = expanded.has(a.id);
+        return (
+          <span className="flex items-center gap-2">
+            {open ? <ChevronDown className="w-3.5 h-3.5 text-primary flex-shrink-0" aria-hidden /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" aria-hidden />}
+            <span className="font-medium text-foreground whitespace-nowrap">{a.name}</span>
+            {a.isSuccessStory && <Sparkles className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" aria-label="Success story" />}
+          </span>
+        );
+      },
+    }),
+    col.accessor((r) => r.alumnus.exitYear, {
+      id: "exit", header: "Exit", sortDescFirst: true,
+      cell: ({ row }) => {
+        const a = row.original.alumnus;
+        const meta = exitReasonMeta[a.exitReason];
+        return (
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <span className={`${pill} ${meta.cls}`}>{meta.label}</span>
+            <span className="text-xs font-mono text-muted-foreground">{a.exitYear}</span>
+          </span>
+        );
+      },
+    }),
+    col.accessor((r) => alumniOutcomeMeta[r.alumnus.outcome].label, {
+      id: "outcome", header: "Outcome", sortDescFirst: false,
+      cell: ({ row }) => {
+        const meta = alumniOutcomeMeta[row.original.alumnus.outcome];
+        return <span className={`${pill} ${meta.cls}`}>{meta.label}</span>;
+      },
+    }),
+    col.accessor((r) => FOLLOWUP_RANK[r.alumnus.followUpStatus], {
+      id: "followUp", header: "Follow-up", sortDescFirst: false,
+      cell: ({ row }) => {
+        const meta = followUpStatusMeta[row.original.alumnus.followUpStatus];
+        return <span className={`${pill} ${meta.cls}`}><meta.Icon className="w-3 h-3" aria-hidden />{meta.label}</span>;
+      },
+    }),
+    // Who makes the follow-up call (a Program staff member or a tutor).
+    col.accessor((r) => r.alumnus.assignedStaff, {
+      id: "followUpBy", header: "Follow-up by", sortDescFirst: false,
+      cell: (c) => <span className="text-sm text-foreground whitespace-nowrap">{c.getValue() || <span className="text-muted-foreground">Nobody yet</span>}</span>,
+    }),
+    col.accessor((r) => contactTime(r.alumnus.lastContact), {
+      id: "lastContact", header: "Last contact", sortDescFirst: true,
+      cell: ({ row }) => <span className="text-xs font-mono text-foreground whitespace-nowrap">{row.original.alumnus.lastContact}</span>,
+    }),
+    col.display({
+      id: "actions", header: "Actions", enableSorting: false,
+      cell: ({ row }) => (
+        <RowActions name={row.original.alumnus.name}
+          openTo={`/program/alumni/${row.original.alumnus.id}`}
+          onEdit={() => setEditing(row.original.alumnus)}
+          onDelete={() => setDeleting(row.original.alumnus)} />
+      ),
+    }),
+  ], [expanded]);
+
+  // Overdue follow-ups first by default.
+  const [sorting, setSorting] = useState<SortingState>([{ id: "followUp", desc: false }]);
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 5 });
+  const columnFilters = useMemo(() => (query ? [{ id: "name", value: query }] : []), [query]);
+  const table = useReactTable({
+    data,
+    columns,
+    state: { sorting, columnFilters, pagination },
+    onSortingChange: setSorting,
+    onPaginationChange: setPagination,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    // TanStack's own reset runs during the first render and React warns about
+    // it, so go back to page 1 ourselves when the filters change (below).
+    autoResetPageIndex: false,
+    enableSortingRemoval: false,
+  });
+  useEffect(() => setPagination((p) => (p.pageIndex === 0 ? p : { ...p, pageIndex: 0 })), [query, exit, outcome, followUp]);
+  const filtering = !!(query || exit || outcome || followUp);
 
   const handleSave = (updated: AlumniRecord) => {
     updateAlumnus(updated);
     setEditing(null);
   };
 
+  // Exports what the filters show, in the table's order (all pages).
   const exportCsv = () => {
-    const headers = ["Name", "Exit Reason", "Exit Year", "HS Graduated", "Outcome", "Verification", "Institution", "Field", "Last Contact", "Follow-up", "Staff", "Final Progress", "Email", "Phone", "LinkedIn", "Success Story", "Open to Mentor", "Notes"];
-    const rows = filtered.map((a) => {
+    const headers = ["Name", "Exit Reason", "Exit Year", "HS Graduated", "Outcome", "Institution", "Field", "Last Contact", "Follow-up", "Follow-up by", "Final Progress", "Email", "Phone", "LinkedIn", "Success Story", "Open to Mentor", "Notes"];
+    const rows = table.getPrePaginationRowModel().rows.map(({ original: { alumnus: a } }) => {
       const student = a.studentId ? students.find((s) => s.id === a.studentId) : undefined;
       return [
         a.name, exitReasonMeta[a.exitReason].label, a.exitYear, a.hsGraduated ? "Yes" : "No",
-        alumniOutcomeMeta[a.outcome].label, verificationMeta[a.verification].label,
+        alumniOutcomeMeta[a.outcome].label,
         a.institution ?? "", a.fieldOfStudy ?? "", a.lastContact, followUpStatusMeta[a.followUpStatus].label,
         a.assignedStaff, student ? `${student.progress}%` : "",
         a.email ?? "", a.phone ?? "", a.linkedIn ?? "", a.isSuccessStory ? "Yes" : "No", a.openToMentoring ? "Yes" : "No",
@@ -167,315 +260,149 @@ export default function AlumniTracking() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `alumni-tracking-${new Date().toISOString().slice(0, 10)}.csv`;
+    // Local date in the file name (toISOString() is UTC, a day ahead in US evenings).
+    const d = new Date();
+    link.download = `alumni-tracking-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
+  const chartTooltip = { borderRadius: 8, fontSize: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" };
+  const tick = { fontSize: 11, fill: "var(--muted-foreground)" };
+
   return (
     <div className="p-6 max-w-screen-xl mx-auto">
-      <PageHeaderSubtitle>
-        {alumni.length} alumni tracked · students who completed or left the program, followed up on their path after high school
-      </PageHeaderSubtitle>
-
-      {/* Tabs — navigation, not state: each is a link to ?view=… */}
-      <nav className="flex gap-1 border-b border-border mb-5">
-        {([["insights", "Insights"], ["directory", "Directory"]] as [Tab, string][]).map(([value, label]) => (
-          <Link
-            key={value}
-            to={`?view=${value}`}
-            replace
-            aria-current={tab === value ? "page" : undefined}
-            className={`px-4 py-2 text-sm font-semibold rounded-t-lg transition-colors -mb-px border-b-2 ${
-              tab === value
-                ? "border-primary text-primary bg-primary/5"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-
       {tab === "insights" && (
-      <div className="flex gap-8 items-start">
-        {/* Main column */}
-        <div className="flex-1 min-w-0 space-y-5">
+        <div className="space-y-5">
+          {/* Headline numbers, as the Dashboard's tiles. Overdue opens the
+              Directory filtered to the alumni who need a call. */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <StatTile label="STEM outcome rate" value={`${stemRate}%`} delta={`${stemCount} of ${alumni.length} in a STEM major or career`} Icon={TrendingUp} color={TILE_COLOR} />
+            <StatTile label="Verified outcomes" value={`${verifiedCount}/${alumni.length}`} delta="Confirmed by transcript or employer" Icon={BadgeCheck} color={TILE_COLOR} />
+            {overdueCount > 0 ? (
+              <Link to="/program/alumni/directory?followUp=overdue" aria-label={`${overdueCount} follow-ups overdue: see who`}
+                className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&>div]:hover:border-primary/30 [&>div]:transition-colors">
+                <StatTile label="Follow-ups overdue" value={overdueCount} delta="Need a check-in call or email" Icon={AlertTriangle} color={TILE_COLOR} />
+              </Link>
+            ) : (
+              <StatTile label="Follow-ups overdue" value={0} delta="Everyone's been reached" Icon={AlertTriangle} color={TILE_COLOR} />
+            )}
+          </div>
 
-      {/* Summary stats */}
-      <div id="overview" className="scroll-mt-4 grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center gap-2 text-muted-foreground mb-1.5">
-            <TrendingUp className="w-4 h-4" />
-            <span className="text-xs font-mono">STEM Outcome Rate</span>
-          </div>
-          <p className="text-2xl font-display font-bold text-foreground">{stemRate}%</p>
-          <p className="text-xs text-muted-foreground mt-0.5">{stemCount} of {alumni.length} in a STEM major or career</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center gap-2 text-muted-foreground mb-1.5">
-            <BadgeCheck className="w-4 h-4" />
-            <span className="text-xs font-mono">Verified Outcomes</span>
-          </div>
-          <p className="text-2xl font-display font-bold text-foreground">{verifiedCount}/{alumni.length}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">confirmed via transcript or employer, not self-reported</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center gap-2 text-muted-foreground mb-1.5">
-            <AlertTriangle className="w-4 h-4" />
-            <span className="text-xs font-mono">Follow-ups Overdue</span>
-          </div>
-          <p className="text-2xl font-display font-bold text-foreground">{overdueCount}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">need a check-in call or email</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center gap-2 text-muted-foreground mb-1.5">
-            <GraduationCap className="w-4 h-4" />
-            <span className="text-xs font-mono">Final Progress: STEM vs Other</span>
-          </div>
-          <p className="text-2xl font-display font-bold text-foreground">
-            {stemAvgProgress ?? "—"}% <span className="text-muted-foreground text-base font-normal">vs</span> {otherAvgProgress ?? "—"}%
-          </p>
-          <p className="text-xs text-muted-foreground mt-0.5">avg program progress, linked roster records only</p>
-        </div>
-      </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <DetailSection id="cohort" title="STEM outcome rate by exit cohort" note="Share of each cohort in a STEM major or career.">
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={cohortTrend} margin={{ top: 18, right: 8, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="year" tick={tick} axisLine={false} tickLine={false} />
+                  <YAxis tick={tick} axisLine={false} tickLine={false} domain={[0, 100]} unit="%" />
+                  <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={chartTooltip}
+                    formatter={(value: number, _name, item) => [`${value}% (${item.payload.count} alumni)`, "STEM rate"]} />
+                  <Bar dataKey="stemRate" className="[&_path]:fill-primary" radius={[4, 4, 0, 0]} maxBarSize={56} name="STEM rate">
+                    <LabelList dataKey="stemRate" position="top" formatter={(v: number) => `${v}%`} fill="var(--foreground)" fontSize={11} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </DetailSection>
 
-      {/* Success stories & mentorship stats */}
-      <div id="engagement" className="scroll-mt-4 grid grid-cols-2 gap-4">
-        <div className="bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center gap-2 text-muted-foreground mb-1.5">
-            <GraduationCap className="w-4 h-4" />
-            <span className="text-xs font-mono">Success Stories</span>
+            <DetailSection id="outcomes" title="Outcome breakdown" note="Where every alumnus landed."
+              action={
+                <span className="flex items-center gap-3 text-xs text-muted-foreground whitespace-nowrap">
+                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-primary" aria-hidden />STEM</span>
+                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-muted-foreground/40" aria-hidden />Other</span>
+                </span>
+              }>
+              <ResponsiveContainer width="100%" height={Math.max(120, outcomeBreakdown.length * 34)}>
+                <BarChart data={outcomeBreakdown} layout="vertical" margin={{ top: 0, right: 28, left: 0, bottom: 0 }}>
+                  <XAxis type="number" hide allowDecimals={false} />
+                  <YAxis type="category" dataKey="outcome" tick={tick} axisLine={false} tickLine={false} width={120} />
+                  <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={chartTooltip} formatter={(v: number) => [v, "Alumni"]} />
+                  <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={18} name="Alumni">
+                    {outcomeBreakdown.map((row) => (
+                      <Cell key={row.outcome} className={row.isStem ? "fill-primary" : "fill-muted-foreground/40"} />
+                    ))}
+                    {/* Drawn by hand: the built-in label takes each bar's colour. */}
+                    <LabelList dataKey="count" content={({ x, y, width, height, value }) => (
+                      <text x={Number(x) + Number(width) + 6} y={Number(y) + Number(height) / 2} dy={4} fill="var(--foreground)" fontSize={11}>{value}</text>
+                    )} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </DetailSection>
+
+            <DetailSection id="institutions" title="Top institutions and employers" note="Where alumni most often land: worth deepening ties with." flush>
+              {topInstitutions.length === 0 ? (
+                <p className="px-5 pb-5 text-sm text-muted-foreground">No institutions or employers on record yet.</p>
+              ) : (
+                <table className={t.table}>
+                  <thead><tr className={t.headRow}>
+                    <th scope="col" className={`${t.th} w-10`}>#</th>
+                    <th scope="col" className={t.th}>Institution or employer</th>
+                    <th scope="col" className={`${t.th} text-right`}>Alumni</th>
+                  </tr></thead>
+                  <tbody className="divide-y divide-border">
+                    {topInstitutions.map((row, i) => (
+                      <tr key={row.institution}>
+                        <td className={`${t.td} font-mono text-muted-foreground`}>{i + 1}</td>
+                        <td className={`${t.td} text-foreground`}>{row.institution}</td>
+                        <td className={`${t.td} text-right font-mono text-foreground`}>{row.count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </DetailSection>
           </div>
-          <p className="text-2xl font-display font-bold text-foreground">{successStoryCount}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">flagged for spotlighting to funders & prospective families</p>
         </div>
-        <div className="bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center gap-2 text-muted-foreground mb-1.5">
-            <HeartHandshake className="w-4 h-4" />
-            <span className="text-xs font-mono">Open to Mentor</span>
-          </div>
-          <p className="text-2xl font-display font-bold text-foreground">{mentorCount}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">alumni willing to mentor current students</p>
-        </div>
-      </div>
-
-      {/* Cohort trend chart */}
-      <div id="cohort" className="scroll-mt-4 bg-card border border-border rounded-xl p-4">
-        <h2 className="text-sm font-semibold text-foreground mb-1">STEM Outcome Rate by Exit Cohort</h2>
-        <p className="text-xs text-muted-foreground mb-4">Share of each cohort in a STEM major or career, so progress across years is visible — not just the current snapshot.</p>
-        <ResponsiveContainer width="100%" height={180}>
-          <BarChart data={cohortTrend} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="year" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} domain={[0, 100]} />
-            <Tooltip
-              contentStyle={{ borderRadius: 8, fontSize: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }}
-              formatter={(value: number, _name, item) => [`${value}% (${item.payload.count} alumni)`, "STEM Rate"]}
-            />
-            <Bar dataKey="stemRate" fill="#2F4F4F" radius={[4, 4, 0, 0]} name="STEM Rate" />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      <div id="outcomes" className="scroll-mt-4 grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Full outcome breakdown */}
-        <div className="bg-card border border-border rounded-xl p-4">
-          <h2 className="text-sm font-semibold text-foreground mb-1">Outcome Breakdown</h2>
-          <p className="text-xs text-muted-foreground mb-4">Where every alumnus landed, not just the STEM/non-STEM split above.</p>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={outcomeBreakdown} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" />
-              <XAxis type="number" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
-              <YAxis type="category" dataKey="outcome" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} width={110} />
-              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }} />
-              <Bar dataKey="count" fill="#2F4F4F" radius={[0, 4, 4, 0]} name="Alumni" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Top institutions & employers */}
-        <div className="bg-card border border-border rounded-xl p-4">
-          <h2 className="text-sm font-semibold text-foreground mb-1 flex items-center gap-1.5"><Building2 className="w-4 h-4" />Top Institutions & Employers</h2>
-          <p className="text-xs text-muted-foreground mb-4">Where alumni most often land — worth deepening ties with.</p>
-          {topInstitutions.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">No institutions or employers on record yet.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {topInstitutions.map((row, i) => (
-                <div key={row.institution} className="flex items-center gap-3">
-                  <span className="text-xs font-mono text-muted-foreground w-4">{i + 1}</span>
-                  <span className="text-sm text-foreground flex-1 truncate">{row.institution}</span>
-                  <span className="text-xs font-mono text-muted-foreground">{row.count} alum{row.count > 1 ? "ni" : "nus"}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-        </div>
-
-        {/* Right-side page nav */}
-        <nav className="hidden xl:block w-52 flex-shrink-0 sticky top-4 self-start bg-card border border-border rounded-xl p-3">
-          <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground px-2 pb-2 mb-2 border-b border-border">On this page</p>
-          <div className="flex flex-col gap-0.5">
-            {SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => scrollToSection(s.id)}
-                className={`text-left text-sm px-3 py-1.5 rounded-lg border-l-2 transition-colors ${
-                  activeSection === s.id
-                    ? "border-primary text-primary font-medium bg-primary/5"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted"
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </nav>
-      </div>
       )}
 
       {tab === "directory" && (
-      <div className="space-y-5">
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search alumni…"
-            className="w-full pl-9 pr-4 py-2 text-sm bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+        <div className="space-y-4">
+          <Toolbar>
+            <SearchBox label="Search alumni" placeholder="Search by name" value={query} onChange={setQuery} />
+            <FilterSelect label="Exit" value={exit} onChange={(v) => setParam("exit", v)} allLabel="All exits" options={EXIT_OPTIONS} />
+            <FilterSelect label="Outcome" value={outcome} onChange={(v) => setParam("outcome", v)} allLabel="All outcomes" options={OUTCOME_OPTIONS} />
+            <FilterSelect label="Follow-up" value={followUp} onChange={(v) => setParam("followUp", v)} allLabel="All follow-ups" options={FOLLOWUP_OPTIONS} />
+            {filtering && (
+              <button type="button" onClick={clearFilters} className="flex items-center gap-1 px-2 py-2 text-xs font-semibold text-primary hover:underline">
+                <X className="w-3.5 h-3.5" /> Clear
+              </button>
+            )}
+            {/* The count lives in the pager under the table. */}
+            <button onClick={exportCsv} className="ml-auto flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors">
+              <Download className="w-4 h-4" /> Export CSV
+            </button>
+          </Toolbar>
+
+          <SortableTable
+            table={table}
+            minWidth="56rem"
+            paged
+            itemLabel="alumni"
+            // The whole row opens and closes their details.
+            onRowClick={(row) => toggleExpanded(row.original.alumnus.id)}
+            rowExpanded={(row) => expanded.has(row.original.alumnus.id)}
+            rowLabel={(row) => `${row.original.alumnus.name}'s details`}
+            renderExpanded={(row) => expanded.has(row.original.alumnus.id) ? <AlumniDetailsPanel alumnus={row.original.alumnus} /> : null}
+            empty={filtering
+              ? <>No alumni match these filters. <button type="button" onClick={clearFilters} className="font-semibold text-primary hover:underline">Clear filters</button></>
+              : "No alumni tracked yet."}
           />
         </div>
-        <select value={exit} onChange={(e) => setExit(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
-          {EXIT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <select value={outcome} onChange={(e) => setOutcome(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
-          {OUTCOME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <select value={followUp} onChange={(e) => setFollowUp(e.target.value)}
-          className="text-sm bg-card border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
-          {FOLLOWUP_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>   
-        <button onClick={exportCsv} className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-4 py-2 rounded-lg hover:bg-muted transition-colors">
-          <Download className="w-4 h-4" />
-          Export CSV
-        </button>
-        </div>
-
-      {/* Table */}
-      {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-2">
-          <Search className="w-8 h-8 opacity-40" />
-          <p className="text-sm">No alumni match your filters.</p>
-        </div>
-      ) : (
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
-                  <th className="px-4 py-3 font-medium">Student</th>
-                  <th className="px-4 py-3 font-medium">Exit</th>
-                  <th className="px-4 py-3 font-medium">Outcome</th>
-                  <th className="px-4 py-3 font-medium">Institution / Field</th>
-                  <th className="px-4 py-3 font-medium">Last Contact</th>
-                  <th className="px-4 py-3 font-medium">Follow-up</th>
-                  <th className="px-4 py-3 font-medium">Staff</th>
-                  <th className="px-4 py-3 font-medium text-right">Edit</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filtered.map((a) => {
-                  const outcomeMeta = alumniOutcomeMeta[a.outcome];
-                  const followUpMeta = followUpStatusMeta[a.followUpStatus];
-                  const exitMeta = exitReasonMeta[a.exitReason as ExitReason];
-                  const vMeta = verificationMeta[a.verification];
-                  const student = a.studentId ? students.find((s) => s.id === a.studentId) : undefined;
-                  return (
-                    <tr key={a.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3">
-                        <div
-                          onClick={() => navigate(`/program/alumni/${a.id}`)}
-                          className="flex items-center gap-2.5 cursor-pointer group/name w-fit"
-                        >
-                          <Avatar name={a.name} size={8} />
-                          <div>
-                            <p className="text-sm font-semibold text-foreground leading-tight group-hover/name:text-primary transition-colors">
-                              {a.name}
-                              {a.isSuccessStory && <Sparkles className="inline w-3 h-3 ml-1 mb-0.5 text-amber-500" />}
-                            </p>
-                            <p className="text-xs text-muted-foreground">Grade {a.lastGrade} · {a.location}</p>
-                            {student && <p className="text-[10px] font-mono text-primary mt-0.5">Final: {student.progress}% · {student.sessions} sessions</p>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono inline-block ${exitMeta.cls}`}>{exitMeta.label}</span>
-                        <p className="text-[10px] text-muted-foreground mt-1">{a.exitYear}{a.hsGraduated ? " · HS grad" : ""}</p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono inline-flex items-center gap-1 ${outcomeMeta.cls}`}>
-                          <outcomeMeta.Icon className="w-3 h-3" />
-                          {outcomeMeta.label}
-                        </span>
-                        <div className="mt-1">
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono inline-flex items-center gap-1 ${vMeta.cls}`}>
-                            <vMeta.Icon className="w-2.5 h-2.5" />{vMeta.label}
-                          </span>
-                          {a.checkIns.length > 0 && <span className="text-[10px] text-muted-foreground ml-1.5">{a.checkIns.length} check-in{a.checkIns.length > 1 ? "s" : ""}</span>}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {a.institution ? (
-                          <>
-                            <p className="text-sm text-foreground leading-tight">{a.institution}</p>
-                            {a.fieldOfStudy && <p className="text-xs text-muted-foreground">{a.fieldOfStudy}</p>}
-                          </>
-                        ) : <span className="text-xs text-muted-foreground">—</span>}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{a.lastContact}</td>
-                      <td className="px-4 py-3">
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono inline-flex items-center gap-1 ${followUpMeta.cls}`}>
-                          <followUpMeta.Icon className="w-3 h-3" />
-                          {followUpMeta.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{a.assignedStaff}</td>
-                      <td className="px-4 py-3 text-right">
-                        <button onClick={() => setEditing(a)} title="Edit alumni record"
-                          className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        {a.studentId && (
-                          <button onClick={() => navigate(`/program/students/${a.studentId}`)} title="View original student profile"
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      </div>
       )}
 
-      {editing && (
-        <EditAlumniModal
-          alumnus={editing}
-          onClose={() => setEditing(null)}
-          onSave={handleSave}
-        />
-      )}
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => { if (!open) setDeleting(null); }}
+        title="Delete this alumni record?"
+        description={deleting ? `${deleting.name} · ${exitReasonMeta[deleting.exitReason].label} ${deleting.exitYear}` : undefined}
+        body="Their outcome, check-ins and notes are removed from Alumni tracking. This can't be undone."
+        confirmLabel="Delete record"
+        cancelLabel="Keep record"
+        onConfirm={() => { if (deleting) removeAlumnus(deleting.id); }}
+      />
+
+      {editing && <EditAlumniModal alumnus={editing} onClose={() => setEditing(null)} onSave={handleSave} />}
     </div>
   );
 }

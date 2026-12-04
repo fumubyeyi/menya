@@ -15,6 +15,13 @@ export const courseColor: Record<string, string> = {
 };
 
 export const ALL_COURSES = Object.keys(courseColor);
+
+// The Program staff accounts (the demo sign-ins on the login page). Also the
+// "Program staff" choices for who follows up with an alumnus.
+export const PROGRAM_STAFF: Record<"staff" | "admin", { name: string; email: string }> = {
+  staff: { name: "Taylor Reed",    email: "taylor.reed@menya.example.org" },
+  admin: { name: "Jordan Alvarez", email: "jordan.alvarez@menya.example.org" },
+};
 export const TUTOR_GRADES = [6, 7, 8, 9, 10, 11, 12];
 // The only two days the program runs recurring slots on (see
 // RECURRING_DEFAULT_DAYS in RecurringSlotsContext, which reuses this same
@@ -155,11 +162,11 @@ const SEARCH_STOPWORDS = new Set([
   "grade", "student", "help", "session", "class", "next", "some", "just",
 ]);
 
-function searchTokens(text: string): string[] {
+export function searchTokens(text: string): string[] {
   return text.toLowerCase().match(/[a-z0-9]+/g)?.filter((w) => w.length > 2 && !SEARCH_STOPWORDS.has(w)) ?? [];
 }
 
-function scoreAgainst(tokens: string[], text: string): number {
+export function scoreAgainst(tokens: string[], text: string): number {
   const lower = text.toLowerCase();
   return tokens.reduce((sum, t) => sum + (lower.includes(t) ? 1 : 0), 0);
 }
@@ -167,7 +174,7 @@ function scoreAgainst(tokens: string[], text: string): number {
 // Placeholder practice questions built straight from the tutor's own prompt —
 // stands in for the doc's "LLM drafts new practice questions" step when nothing
 // close enough exists in the library yet (weak/no match).
-function draftPracticeItems(topic: string): PracticeItem[] {
+export function draftPracticeItems(topic: string): PracticeItem[] {
   const t = topic.trim() || "this topic";
   const answer = "Model answer: no vetted content exists in the library yet — tutor to work through this live with the student.";
   return [
@@ -436,42 +443,56 @@ export function studentStatus(progress: number): StudentStatus {
 }
 
 export const statusMeta: Record<StudentStatus, { label: string; cls: string; Icon: React.ElementType }> = {
-  exceeding:      { label: "Exceeding",     cls: "text-emerald-700 bg-emerald-50", Icon: CheckCircle2  },
-  "on-track":     { label: "On Track",      cls: "text-blue-700 bg-blue-50",       Icon: CheckCircle2  },
-  "needs-support":{ label: "Needs Support", cls: "text-amber-700 bg-amber-50",     Icon: AlertTriangle },
-  "at-risk":      { label: "At Risk",       cls: "text-red-700 bg-red-50",         Icon: XCircle       },
+  exceeding:      { label: "Exceeding",     cls: "text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-500/15", Icon: CheckCircle2  },
+  "on-track":     { label: "On Track",      cls: "text-blue-700 bg-blue-50 dark:text-blue-300 dark:bg-blue-500/15",             Icon: CheckCircle2  },
+  "needs-support":{ label: "Needs Support", cls: "text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-500/15",         Icon: AlertTriangle },
+  "at-risk":      { label: "At Risk",       cls: "text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-500/15",                 Icon: XCircle       },
+};
+
+// Attendance-rate pill colour (tutor and Program Attendance, Dashboard): 90%+ green,
+// 75%+ amber, below that red. Readable in dark mode too.
+export function rateCls(rate: number) {
+  if (rate >= 90) return "text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-200";
+  if (rate >= 75) return "text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200";
+  return "text-red-700 bg-red-50 dark:bg-red-950/50 dark:text-red-200";
+}
+
+// Present / Absent pill for one student's roll-call entry.
+export const presenceCls = {
+  present: "text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-500/15",
+  absent:  "text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-500/15",
 };
 
 export const diffCls: Record<Difficulty, string> = {
-  Beginner:     "text-emerald-700 bg-emerald-50",
-  Intermediate: "text-amber-700 bg-amber-50",
-  Advanced:     "text-red-700 bg-red-50",
+  Beginner:     "text-emerald-700 bg-emerald-50 dark:text-emerald-200 dark:bg-emerald-900/40",
+  Intermediate: "text-amber-700 bg-amber-50 dark:text-amber-200 dark:bg-amber-900/40",
+  Advanced:     "text-red-700 bg-red-50 dark:text-red-200 dark:bg-red-900/40",
 };
 
 export const alumniOutcomeMeta: Record<AlumniOutcome, { label: string; cls: string; Icon: React.ElementType; isStem: boolean }> = {
-  "stem-college":     { label: "STEM Major",     cls: "text-emerald-700 bg-emerald-50", Icon: GraduationCap, isStem: true  },
-  "non-stem-college": { label: "Non-STEM Major", cls: "text-blue-700 bg-blue-50",       Icon: GraduationCap, isStem: false },
-  "stem-career":      { label: "STEM Career",    cls: "text-emerald-700 bg-emerald-50", Icon: Briefcase,     isStem: true  },
-  "non-stem-career":  { label: "Non-STEM Career",cls: "text-blue-700 bg-blue-50",       Icon: Briefcase,     isStem: false },
-  military:           { label: "Military",       cls: "text-purple-700 bg-purple-50",   Icon: Shield,        isStem: false },
-  "gap-year":         { label: "Gap Year",       cls: "text-amber-700 bg-amber-50",     Icon: Clock,         isStem: false },
-  unknown:            { label: "Unknown",        cls: "text-gray-600 bg-gray-100",      Icon: HelpCircle,    isStem: false },
+  "stem-college":     { label: "STEM Major",     cls: "text-emerald-700 bg-emerald-50 dark:text-emerald-200 dark:bg-emerald-900/40", Icon: GraduationCap, isStem: true  },
+  "non-stem-college": { label: "Non-STEM Major", cls: "text-blue-700 bg-blue-50 dark:text-blue-200 dark:bg-blue-900/40",       Icon: GraduationCap, isStem: false },
+  "stem-career":      { label: "STEM Career",    cls: "text-emerald-700 bg-emerald-50 dark:text-emerald-200 dark:bg-emerald-900/40", Icon: Briefcase,     isStem: true  },
+  "non-stem-career":  { label: "Non-STEM Career",cls: "text-blue-700 bg-blue-50 dark:text-blue-200 dark:bg-blue-900/40",       Icon: Briefcase,     isStem: false },
+  military:           { label: "Military",       cls: "text-purple-700 bg-purple-50 dark:text-purple-200 dark:bg-purple-900/40",   Icon: Shield,        isStem: false },
+  "gap-year":         { label: "Gap Year",       cls: "text-amber-700 bg-amber-50 dark:text-amber-200 dark:bg-amber-900/40",     Icon: Clock,         isStem: false },
+  unknown:            { label: "Unknown",        cls: "text-gray-600 bg-gray-100 dark:text-gray-300 dark:bg-gray-800",      Icon: HelpCircle,    isStem: false },
 };
 
 export const followUpStatusMeta: Record<FollowUpStatus, { label: string; cls: string; Icon: React.ElementType }> = {
-  "up-to-date": { label: "Up to Date", cls: "text-emerald-700 bg-emerald-50", Icon: CheckCircle2  },
-  "due-soon":   { label: "Due Soon",   cls: "text-amber-700 bg-amber-50",     Icon: Clock         },
-  overdue:      { label: "Overdue",    cls: "text-red-700 bg-red-50",         Icon: AlertTriangle },
+  "up-to-date": { label: "Up to Date", cls: "text-emerald-700 bg-emerald-50 dark:text-emerald-200 dark:bg-emerald-900/40", Icon: CheckCircle2  },
+  "due-soon":   { label: "Due Soon",   cls: "text-amber-700 bg-amber-50 dark:text-amber-200 dark:bg-amber-900/40",     Icon: Clock         },
+  overdue:      { label: "Overdue",    cls: "text-red-700 bg-red-50 dark:text-red-200 dark:bg-red-900/40",         Icon: AlertTriangle },
 };
 
 export const exitReasonMeta: Record<ExitReason, { label: string; cls: string }> = {
-  graduated:      { label: "Completed Program", cls: "text-emerald-700 bg-emerald-50" },
-  "left-program": { label: "Left Program",      cls: "text-amber-700 bg-amber-50"     },
+  graduated:      { label: "Completed Program", cls: "text-emerald-700 bg-emerald-50 dark:text-emerald-200 dark:bg-emerald-900/40" },
+  "left-program": { label: "Left Program",      cls: "text-amber-700 bg-amber-50 dark:text-amber-200 dark:bg-amber-900/40"     },
 };
 
 export const verificationMeta: Record<VerificationSource, { label: string; cls: string; Icon: React.ElementType }> = {
-  verified:        { label: "Verified",       cls: "text-emerald-700 bg-emerald-50", Icon: BadgeCheck        },
-  "self-reported": { label: "Self-Reported",  cls: "text-gray-600 bg-gray-100",      Icon: MessageCircleMore },
+  verified:        { label: "Verified",       cls: "text-emerald-700 bg-emerald-50 dark:text-emerald-200 dark:bg-emerald-900/40", Icon: BadgeCheck        },
+  "self-reported": { label: "Self-Reported",  cls: "text-gray-600 bg-gray-100 dark:text-gray-300 dark:bg-gray-800",      Icon: MessageCircleMore },
 };
 
 export type AchievementInput = {

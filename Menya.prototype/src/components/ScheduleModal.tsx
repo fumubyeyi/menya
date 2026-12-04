@@ -64,6 +64,9 @@ export default function ScheduleModal({ onClose, defaultStudent, defaultType }: 
       course: form.course,
       time,
       clock,
+      // The real date, so Schedule can place it in the right week (the
+      // time/clock labels above are for display only).
+      date: form.date,
       duration: Number(form.duration),
       status: "scheduled",
       type: defaultType ?? "tutoring",

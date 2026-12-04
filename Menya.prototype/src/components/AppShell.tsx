@@ -3,8 +3,8 @@ import { NavLink, Outlet, Navigate, useNavigate, useLocation } from "react-route
 import {
   LayoutDashboard, Users, BookOpen, Calendar, House,
   Bell, Plus, Menu, X, Trophy,
-  Search, LogOut, Moon, Sun,
-  Award, AlertTriangle, UserCog, CalendarRange, ExternalLink, Settings2, UserRound,
+  LogOut, Moon, Sun,
+  Award, AlertTriangle, UserCog, CalendarRange, ExternalLink, Settings2, UserRound, ClipboardCheck, ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -15,23 +15,44 @@ import { statusMeta } from "../lib/constants";
 import Avatar from "./Avatar";
 import ScheduleModal from "./ScheduleModal";
 import { PageHeaderContext } from "../context/PageHeaderContext";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../app/components/ui/dropdown-menu";
 import type { Role } from "../types";
 
-const NAV: Record<Role, { to: string; label: string; Icon: React.ElementType; badge?: number }[]> = {
+// `children`: a link that opens a small menu of sub-pages instead (in the top
+// bar a dropdown, in the phone drawer indented links), e.g. tutor Attendance.
+type NavItem = { to: string; label: string; short?: string; Icon: React.ElementType; badge?: number; children?: { to: string; label: string }[] };
+
+const NAV: Record<Role, NavItem[]> = {
   program: [
     { to: "/program/dashboard",  label: "Dashboard",  Icon: LayoutDashboard },
     { to: "/program/students",   label: "Students",   Icon: Users           },
     { to: "/program/curriculum", label: "Curriculum", Icon: BookOpen        },
-    { to: "/program/sessions",   label: "Attendance", Icon: Calendar },
+    { to: "/program/attendance", label: "Attendance", Icon: ClipboardCheck,
+      children: [
+        { to: "/program/attendance/in-person", label: "In-person" },
+        { to: "/program/attendance/online",    label: "Online"    },
+      ] },
     { to: "/program/schedule",   label: "Schedule",   Icon: CalendarRange   },
     { to: "/program/tutors",     label: "Tutors",     Icon: UserCog         },
-    { to: "/program/alumni",     label: "Alumni",     Icon: Award           },
+    { to: "/program/alumni",     label: "Alumni",     Icon: Award,
+      children: [
+        { to: "/program/alumni/insights",  label: "Insights"  },
+        { to: "/program/alumni/directory", label: "Directory" },
+      ],
+    },
   ],
   tutor: [
-    { to: "/tutor/home",        label: "My Home",     Icon: LayoutDashboard },
-    { to: "/tutor/schedule",    label: "Schedule",    Icon: CalendarRange   },
-    { to: "/tutor/attendance",  label: "Attendance",  Icon: Calendar        },
-    { to: "/tutor/search",      label: "Curriculum Search", Icon: Search },
+    // `short` is the label in the top bar on wide screens, where five links
+    // share the row with the logo and the header buttons.
+    { to: "/tutor/home",        label: "My Home",     short: "Home",     Icon: House           },
+    { to: "/tutor/students",    label: "My Students", short: "Students", Icon: Users           },
+    { to: "/tutor/schedule",    label: "Schedule",    Icon: Calendar        },
+    { to: "/tutor/attendance",  label: "Attendance",  Icon: ClipboardCheck,
+      children: [
+        { to: "/tutor/attendance/in-person", label: "In-person" },
+        { to: "/tutor/attendance/online",    label: "Online"    },
+      ] },
+    { to: "/tutor/search",      label: "Curriculum", Icon: BookOpen },
   ],
   student: [
     { to: "/student/home",     label: "Home",        Icon: House           },
@@ -65,14 +86,14 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
   const pageHeaderSlots = useMemo(() => ({ subtitleEl, actionsEl }), [subtitleEl, actionsEl]);
 
   // Radix dialogs, selects, tooltips, etc. portal to the end of <body>, outside
-  // this shell's wrapper, so mirror the student theme onto <body> too — that
-  // way anything a student opens picks up the subject colours.
-  const isStudent = user?.role === "student";
+  // this shell's wrapper, so mirror the role theme onto <body> too — that way
+  // anything opened from a page picks up the role's colours.
+  const roleTheme = user ? `${user.role}-theme` : null;
   useEffect(() => {
-    if (!isStudent) return;
-    document.body.classList.add("student-theme");
-    return () => document.body.classList.remove("student-theme");
-  }, [isStudent]);
+    if (!roleTheme) return;
+    document.body.classList.add(roleTheme);
+    return () => document.body.classList.remove(roleTheme);
+  }, [roleTheme]);
 
   // Moving to another page closes any open header menu.
   useEffect(() => {
@@ -113,7 +134,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
     "/program/dashboard":  "Program Overview",
     "/program/students":   "Student Roster",
     "/program/curriculum": "Curriculum Library",
-    "/program/sessions":   "Attendance",
+    "/program/attendance": "Attendance",
     "/program/schedule":   "Schedule",
     "/program/tutors":     "Tutors",
     "/program/alumni":     "Alumni Tracking",
@@ -121,7 +142,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
     "/tutor/students":     "My Students",
     "/tutor/schedule":     "Schedule",
     "/tutor/attendance":   "Attendance",
-    "/tutor/search":       "Curriculum Library Search",
+    "/tutor/search":       "Curriculum",
     "/student/home":       "Home",
     "/student/learning":   "My Courses",
     "/student/schedule":   "My Schedule",
@@ -131,21 +152,22 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
 
   const basePath = "/" + location.pathname.split("/").slice(1, 3).join("/");
   const pageTitle = titleMap[basePath] ?? "Dashboard";
-  // Students navigate from a top bar on wide screens (see the sidebar note).
-  const topNav = role === "student";
+  // Everyone navigates from a top bar on wide screens (see the sidebar note).
+  // Program has seven links, so between lg and xl they show as icons only
+  // (the name is still read out, and shown on hover).
+  const iconOnly = role === "program";
   // My Courses stays highlighted while inside a module.
   const inModule = basePath === "/student/module";
   const navActive = (to: string, isActive: boolean) => isActive || (inModule && to === "/student/learning");
 
   return (
-    <div className={`flex h-screen bg-background overflow-hidden ${theme === "dark" ? "dark" : ""} ${role === "student" ? "student-theme" : ""}`} style={{ colorScheme: theme }}>
+    <div className={`flex h-screen bg-background overflow-hidden ${theme === "dark" ? "dark" : ""} ${roleTheme ?? ""}`} style={{ colorScheme: theme }}>
       {mobileOpen && <div className="fixed inset-0 bg-black/40 z-20 lg:hidden" onClick={() => setMobileOpen(false)} />}
 
-      {/* Sidebar. Students get a top bar on wide screens instead (4 links fit,
-          and their pages have a right side panel), so for them this is only
-          the phone drawer. */}
+      {/* Sidebar: only the phone drawer now. On wide screens every role
+          navigates from the top bar, so pages get the full width. */}
       <aside
-        className={`fixed lg:relative z-30 inset-y-0 left-0 flex flex-col w-60 ${topNav ? "lg:hidden" : ""} flex-shrink-0 bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform duration-300 ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
+        className={`fixed lg:relative z-30 inset-y-0 left-0 flex flex-col w-60 lg:hidden flex-shrink-0 bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform duration-300 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         {/* Logo */}
         <div className="px-5 py-2.5 border-b border-sidebar-border flex items-center justify-between">
@@ -162,18 +184,31 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
-          {nav.map(({ to, label, Icon, badge }) => (
+          {nav.map(({ to, label, Icon, badge, children }) => children ? (
+            // A section with sub-pages: its name, then a link per page
+            <div key={to}>
+              <p className={`flex items-center gap-3 px-3 py-2.5 text-sm font-medium ${location.pathname.startsWith(to) ? "text-sidebar-accent-foreground font-semibold" : "text-sidebar-foreground"}`}>
+                <Icon className={`w-4 h-4 flex-shrink-0 ${location.pathname.startsWith(to) ? "text-primary" : ""}`} /> {label}
+              </p>
+              {children.map((c) => (
+                <NavLink key={c.to} to={c.to} onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) => `w-full flex items-center pl-10 pr-3 py-2 rounded-lg text-sm transition-all ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" : "text-sidebar-foreground hover:bg-sidebar-accent/60"}`}>
+                  {c.label}
+                </NavLink>
+              ))}
+            </div>
+          ) : (
             <NavLink key={to} to={to} onClick={() => setMobileOpen(false)}
               className={({ isActive: routeActive }) => { const isActive = navActive(to, routeActive); return (
                 `w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" : "text-sidebar-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/60"}`); }
               }>
               {({ isActive: routeActive }) => { const isActive = navActive(to, routeActive); return (
                 <>
-                  <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? (role === "student" ? "text-primary" : "text-accent") : ""}`} />
+                  <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
                   <span>{label}</span>
                   {badge && badge > 0 && !isActive
                     ? <span className="ml-auto bg-accent text-white text-[10px] font-mono font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0">{badge}</span>
-                    : isActive ? <div className={`ml-auto w-1 h-1 rounded-full ${role === "student" ? "bg-primary" : "bg-accent"}`} /> : null}
+                    : isActive ? <div className="ml-auto w-1 h-1 rounded-full bg-primary" /> : null}
                 </>
               ); }}
             </NavLink>
@@ -191,42 +226,45 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
             <button onClick={() => setMobileOpen(true)} className="lg:hidden text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
               <Menu className="w-5 h-5" />
             </button>
-            {topNav && (
-              <div className="hidden lg:flex items-center gap-2 mr-4 flex-shrink-0">
-                <img src="/logo.svg" alt="" className="w-9 h-9" />
-                <span className="font-brand font-bold text-foreground text-lg">Menya</span>
-              </div>
-            )}
-            {/* For students on wide screens the highlighted link names the
-                page, so the title is kept for screen readers only. */}
-            <div className={`min-w-0 ${topNav ? "lg:sr-only" : ""}`}>
+            <div className="hidden lg:flex items-center gap-2 mr-4 flex-shrink-0">
+              <img src="/logo.svg" alt="" className="w-9 h-9" />
+              <span className="font-brand font-bold text-foreground text-lg">Menya</span>
+            </div>
+            {/* On wide screens the highlighted link names the page, so the
+                title is kept for screen readers only. */}
+            <div className="min-w-0 lg:sr-only">
               <h1 className="font-display font-semibold text-foreground text-xl leading-tight truncate">{pageTitle}</h1>
             </div>
-            {topNav && (
-              <nav className="hidden lg:flex items-center gap-1" aria-label="Main">
-                {nav.map(({ to, label, Icon }) => (
-                  <NavLink key={to} to={to}
-                    className={({ isActive: routeActive }) => `flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-medium transition-colors ${navActive(to, routeActive) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
+            <nav className="hidden lg:flex items-center gap-1" aria-label="Main">
+                {nav.map(({ to, label, short, Icon, children }) => children ? (
+                  // Opens a menu of its sub-pages (e.g. Attendance: In-person, Online)
+                  <DropdownMenu key={to}>
+                    <DropdownMenuTrigger title={iconOnly ? label : undefined}
+                      className={`flex items-center gap-2 ${iconOnly ? "px-2.5 xl:px-3.5" : "px-3.5"} py-2 rounded-full text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${location.pathname.startsWith(to) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
+                    >
+                      <Icon className="w-4 h-4" /> <span className={iconOnly ? "sr-only xl:not-sr-only" : ""}>{short ?? label}</span>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="min-w-[10rem] rounded-lg">
+                      {children.map((c) => (
+                        <DropdownMenuItem key={c.to} asChild
+                          className={`cursor-pointer rounded-md px-3 py-2 text-sm focus:bg-muted ${location.pathname.startsWith(c.to) ? "text-primary font-semibold focus:text-primary" : "text-foreground focus:text-foreground"}`}>
+                          <NavLink to={c.to}>{c.label}</NavLink>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <NavLink key={to} to={to} title={iconOnly ? label : undefined}
+                    className={({ isActive: routeActive }) => `flex items-center gap-2 ${iconOnly ? "px-2.5 xl:px-3.5" : "px-3.5"} py-2 rounded-full text-sm font-medium transition-colors ${navActive(to, routeActive) ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
                   >
-                    <Icon className="w-4 h-4" /> {label}
+                    <Icon className="w-4 h-4" /> <span className={iconOnly ? "sr-only xl:not-sr-only" : ""}>{short ?? label}</span>
                   </NavLink>
                 ))}
-              </nav>
-            )}
+            </nav>
           </div>
           <div className="flex items-center gap-2 relative flex-shrink-0">
             <div ref={setActionsEl} className="flex items-center gap-2 flex-wrap justify-end empty:hidden" />
-            {role !== "student" && (
-              <a
-                href="/about"
-                target="_blank"
-                rel="noreferrer"
-                className="hidden sm:flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3 py-2 rounded-lg hover:bg-muted transition-colors"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                View Public Page
-              </a>
-            )}
             <button
               onClick={() => setNotifOpen((o) => !o)}
               className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -332,6 +370,17 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
                     {theme === "dark" ? <Sun className="w-4 h-4 text-muted-foreground" /> : <Moon className="w-4 h-4 text-muted-foreground" />}
                     {theme === "dark" ? "Light mode" : "Dark mode"}
                   </button>
+                  {role !== "student" && (
+                    <a
+                      href="/about"
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-foreground hover:bg-muted transition-colors text-left"
+                    >
+                      <ExternalLink className="w-4 h-4 text-muted-foreground" /> View public page
+                    </a>
+                  )}
                   <div className="my-1 border-t border-border" />
                   <button
                     onClick={handleLogout}
@@ -343,11 +392,11 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
               )}
             </div>
 
-            {role !== "student" && onSchedule && (
+            {role === "program" && onSchedule && (
               <button onClick={() => onSchedule()}
                 className="hidden sm:flex items-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors">
                 <Plus className="w-3.5 h-3.5" />
-                {role === "tutor" ? "Schedule" : "Quick Add"}
+                Quick Add
               </button>
             )}
           </div>
