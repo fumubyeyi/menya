@@ -2,7 +2,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import Avatar from "../../components/Avatar";
 import CourseTag from "../../components/CourseTag";
 import KioskBackdrop from "../../components/KioskBackdrop";
-import KioskWelcome, { KIOSK_MAX_TILES, KioskNoMatch, KioskQR, KioskTapLabel, checkedInTime, nameMatches, useKioskSearch } from "../../components/KioskWelcome";
+import KioskWelcome, { KIOSK_MAX_TILES, KioskNoMatch, KioskTapLabel, checkedInTime, nameMatches, useKioskSearch } from "../../components/KioskWelcome";
 import { useSessions } from "../../context/SessionsContext";
 import { useTutors } from "../../context/TutorsContext";
 import { useKioskCheckIn } from "../../hooks/useKioskCheckIn";
@@ -17,7 +17,7 @@ import type { Session } from "../../types";
 //
 // One screen, no scrolling: the welcome message, a "Search your name" bar, then
 // up to three of today's tutors as wide tiles (filtered by the search, those
-// still to check in first). The QR code sits under them. The search clears a
+// still to check in first). The QR code sits in the slate band below them. The search clears a
 // few seconds after a check-in, ready for the next person.
 export default function TutorCheckInKiosk() {
   const { sessions } = useSessions();
@@ -44,7 +44,7 @@ export default function TutorCheckInKiosk() {
   };
 
   return (
-    <KioskBackdrop place="Front desk">
+    <KioskBackdrop place="Front desk" qrUrl={search.qrUrl}>
       <KioskWelcome who="Tutors" query={search.query} onQuery={search.setQuery} />
 
       <div className="max-w-5xl w-full mt-4">
@@ -99,7 +99,6 @@ export default function TutorCheckInKiosk() {
           </>
         )}
       </div>
-      <KioskQR qrUrl={search.qrUrl} />
     </KioskBackdrop>
   );
 }

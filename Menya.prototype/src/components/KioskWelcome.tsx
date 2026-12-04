@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { QRCodeSVG } from "qrcode.react";
 import { Search, X } from "lucide-react";
 
 // How long a name stays searched after someone checks in, before the search
@@ -36,7 +35,7 @@ export const nameMatches = (name: string, query: string) =>
 
 // Top of a kiosk page: "Welcome Tutors" / "Welcome Grade 7", how to check in,
 // then a wide search bar. The page lists a few names under it ("Tap your name",
-// KioskTapLabel), then the QR code (KioskQR).
+// KioskTapLabel), then the QR code (in KioskBackdrop's slate band).
 export default function KioskWelcome({ who, details, query, onQuery }: {
   who: string;
   details?: ReactNode;
@@ -63,23 +62,6 @@ export default function KioskWelcome({ who, details, query, onQuery }: {
             </button>
           )}
         </span>
-      </div>
-    </div>
-  );
-}
-
-// Under the names: a divider reading "Or scan to check in on your phone", then
-// the QR code centred below it. Not shown on a phone itself.
-export function KioskQR({ qrUrl }: { qrUrl: string }) {
-  return (
-    <div className="hidden sm:flex max-w-5xl w-full mt-3 flex-col items-center gap-2">
-      <div className="w-full flex items-center gap-4" role="separator" aria-label="Or scan to check in on your phone">
-        <span className="flex-1 h-px bg-border" />
-        <span className="text-base font-semibold text-muted-foreground">Or scan to check in on your phone</span>
-        <span className="flex-1 h-px bg-border" />
-      </div>
-      <div className="p-2 bg-white rounded-xl border border-border shadow-sm">
-        <QRCodeSVG value={qrUrl} size={116} fgColor="#0F7A6C" level="M" title="QR code: check in on your phone" />
       </div>
     </div>
   );

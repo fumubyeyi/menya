@@ -1,34 +1,9 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { QRCodeSVG } from "qrcode.react";
 
-// The app's teal primary plus the brand amber (guidelines/menya-logo-colors.md),
-// a handful of large shapes rather than scattered small ones. Note this
-// deliberately runs past the doc's "one small amber spark" rule: a kiosk read
-// from across a room needs warmth the marketing pages don't.
-const TEAL = "#0F7A6C";
-const AMBER = "#F0981E";
-const WEDGE_RIGHT = "polygon(100% 0, 100% 100%, 0 100%)";
-const WEDGE_LEFT = "polygon(0 0, 0 100%, 100% 100%)";
-
-// Flat, hard-edged brand shapes scattered down both gutters — gives the kiosk's
-// centered card something to sit against, in the same graphic register as the
-// app's type rather than a soft blur or a repeating texture. Kept as a
-// list so the composition is easy to re-tune in one place.
-//
-// Opacities stay in the 0.08–0.14 band on purpose: from a step or two away these
-// should register as a tint on the wall behind the cards, never as something a
-// tutor's eye stops on before it finds their own name. On phones only the
-// corner shapes show ("hidden sm:block" on the rest), so nothing sits behind the cards.
-const SHAPES: { className: string; style: CSSProperties }[] = [
-  // Left: a big teal anchor bleeding off the edge, then rings and accents down the gutter.
-  { className: "top-16 -left-28 w-80 h-80 rounded-full", style: { backgroundColor: TEAL, opacity: 0.08 } },
-  { className: "hidden sm:block top-[34%] left-24 w-40 h-40 rounded-full border-[14px]", style: { borderColor: AMBER, opacity: 0.14 } },
-  { className: "hidden sm:block bottom-36 left-24 w-28 h-28 rounded-full", style: { backgroundColor: AMBER, opacity: 0.11 } },
-  { className: "-bottom-6 -left-10 w-64 h-64", style: { backgroundColor: TEAL, opacity: 0.08, clipPath: WEDGE_LEFT } },
-  // Right: mirrored rhythm, with the big ring and wedge running off the edge.
-  { className: "hidden sm:block top-28 right-16 w-32 h-32 rounded-full border-[10px]", style: { borderColor: TEAL, opacity: 0.12 } },
-  { className: "hidden sm:block top-[38%] -right-24 w-96 h-96 rounded-full border-[22px]", style: { borderColor: TEAL, opacity: 0.09 } },
-  { className: "-bottom-6 -right-10 w-72 h-72", style: { backgroundColor: AMBER, opacity: 0.1, clipPath: WEDGE_RIGHT } },
-];
+// The app's slate (the same #2F4F4F as --sidebar-primary in theme.css), used
+// for the band along the bottom of both kiosks.
+const SLATE = "#2F4F4F";
 
 // The time and date, refreshed every 15 seconds, so the screen reads as live.
 function useNow() {
@@ -40,26 +15,41 @@ function useNow() {
   return now;
 }
 
-// Shared by both check-in kiosks so their backgrounds can't drift apart. The
-// footer is one centred row: the time and date, which kiosk this is, and the
-// Menya mark.
-export default function KioskBackdrop({ place, children }: { place?: string; children: ReactNode }) {
+// Shared by both check-in kiosks so they can't drift apart: a plain page with a
+// slate band along the bottom, its top edge curving up at the sides. An "Or
+// scan…" divider sits right above the band, which holds the QR code to check in
+// on your own phone (neither shown on a phone itself), then the time and date,
+// which kiosk this is, and the Menya mark in one centred row.
+export default function KioskBackdrop({ place, qrUrl, children }: { place?: string; qrUrl?: string; children: ReactNode }) {
   const now = useNow();
   return (
-    <div className="min-h-screen relative overflow-hidden bg-background flex flex-col items-center px-6 pt-5 sm:pt-6 pb-4">
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        {SHAPES.map((shape, i) => (
-          <div key={i} className={`absolute ${shape.className}`} style={shape.style} />
-        ))}
-      </div>
-
-      <main className="relative z-10 w-full flex-1 flex flex-col items-center">
+    <div className="min-h-screen bg-background flex flex-col">
+      <main className="w-full flex-1 flex flex-col items-center px-6 pt-5 sm:pt-6 pb-4">
         {children}
       </main>
 
-      {/* Time, date, which kiosk this is and the Menya mark, together in one centred row */}
-      <footer className="relative z-10 w-full max-w-5xl mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-base text-muted-foreground">
-        <span className="font-display font-bold text-foreground text-2xl tabular-nums">
+      {/* "Or scan…" divider, right on top of the band (not shown on a phone, where there's no QR) */}
+      {qrUrl && (
+        <div className="hidden sm:flex w-full max-w-5xl mx-auto px-6 items-center gap-4 mb-1" role="separator" aria-label="Or">
+          <span className="flex-1 h-px bg-border" />
+          <span className="text-base font-semibold uppercase tracking-wide text-muted-foreground">or</span>
+          <span className="flex-1 h-px bg-border" />
+        </div>
+      )}
+      {/* The band's top edge curves up at the sides: high at both edges, dipping in the middle. */}
+      <svg aria-hidden viewBox="0 0 100 32" preserveAspectRatio="none" className="block w-full h-8 -mb-px">
+        <path d="M0 0 Q50 64 100 0 V32 H0 Z" fill={SLATE} />
+      </svg>
+      <footer style={{ backgroundColor: SLATE }} className="w-full px-6 pt-4 pb-3 flex flex-col items-center gap-3">
+        {qrUrl && (
+          <div className="hidden sm:flex w-full max-w-5xl flex-col items-center gap-2.5">
+            <div className="p-2 bg-white rounded-xl">
+              <QRCodeSVG value={qrUrl} size={116} fgColor={SLATE} level="M" title="QR code: check in on your phone" />
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-base text-white/75">
+        <span className="font-display font-bold text-white text-2xl tabular-nums">
           {now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
         </span>
         <span aria-hidden>·</span>
@@ -68,8 +58,9 @@ export default function KioskBackdrop({ place, children }: { place?: string; chi
         <span aria-hidden>·</span>
         <span className="flex items-center gap-2">
           <img src="/logo.svg" alt="" className="w-9 h-9" />
-          <span className="font-brand font-bold text-foreground text-xl">Menya</span>
+          <span className="font-brand font-bold text-white text-xl">Menya</span>
         </span>
+        </div>
       </footer>
     </div>
   );

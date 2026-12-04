@@ -2,7 +2,7 @@ import { useParams, Link } from "react-router";
 import { ArrowRight, CheckCircle2, ArrowLeft } from "lucide-react";
 import Avatar from "../../components/Avatar";
 import KioskBackdrop from "../../components/KioskBackdrop";
-import KioskWelcome, { KIOSK_MAX_TILES, KioskNoMatch, KioskQR, KioskTapLabel, checkedInTime, nameMatches, useKioskSearch } from "../../components/KioskWelcome";
+import KioskWelcome, { KIOSK_MAX_TILES, KioskNoMatch, KioskTapLabel, checkedInTime, nameMatches, useKioskSearch } from "../../components/KioskWelcome";
 import { useSessions } from "../../context/SessionsContext";
 import { useStudents } from "../../context/StudentsContext";
 import { useTutors } from "../../context/TutorsContext";
@@ -30,7 +30,7 @@ function matchesGroup(session: Session, scope: GroupScope, value: string): boole
 // check-in. Students can check in whether or not their tutor has checked in at
 // the front desk yet (TutorCheckInKiosk). Same screen as the front desk: the
 // welcome message, a "Search your name" bar, then up to three of the group's
-// students as wide tiles, with the QR code under them.
+// students as wide tiles, with the QR code in the slate band below them.
 export default function StudentCheckInKiosk() {
   const { scope, value } = useParams<{ scope: string; value: string }>();
   const { sessions } = useSessions();
@@ -85,7 +85,7 @@ export default function StudentCheckInKiosk() {
   );
 
   return (
-    <KioskBackdrop place={`${sessionGroupLabel(session)} classroom`}>
+    <KioskBackdrop place={`${sessionGroupLabel(session)} classroom`} qrUrl={search.qrUrl}>
       <KioskWelcome who={sessionGroupLabel(session)} details={groupDetails}
         query={search.query} onQuery={search.setQuery} />
 
@@ -138,7 +138,6 @@ export default function StudentCheckInKiosk() {
           </>
         )}
       </div>
-      <KioskQR qrUrl={search.qrUrl} />
     </KioskBackdrop>
   );
 }
