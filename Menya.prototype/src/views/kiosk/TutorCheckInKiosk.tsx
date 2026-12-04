@@ -1,79 +1,105 @@
-import { CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import Avatar from "../../components/Avatar";
 import CourseTag from "../../components/CourseTag";
-import Eyebrow from "../../components/Eyebrow";
 import KioskBackdrop from "../../components/KioskBackdrop";
+import KioskWelcome, { KIOSK_MAX_TILES, KioskNoMatch, KioskQR, KioskTapLabel, checkedInTime, nameMatches, useKioskSearch } from "../../components/KioskWelcome";
 import { useSessions } from "../../context/SessionsContext";
 import { useTutors } from "../../context/TutorsContext";
 import { useKioskCheckIn } from "../../hooks/useKioskCheckIn";
 import { getTutorById } from "../../data";
 import { sessionGroupLabel, localISODate } from "../../lib/constants";
 import { bySessionStart } from "../../lib/sessionOrder";
+import type { Session } from "../../types";
 
 // Shared front-desk kiosk — one per site, not per group. Tutors tap in here when
 // they arrive on site; each group then has its own kiosk (StudentCheckInKiosk) for
 // students to self check-in once their tutor is confirmed present.
+//
+// One screen, no scrolling: the welcome message, a "Search your name" bar, then
+// up to three of today's tutors as wide tiles (filtered by the search, those
+// still to check in first). The QR code sits under them. The search clears a
+// few seconds after a check-in, ready for the next person.
 export default function TutorCheckInKiosk() {
   const { sessions } = useSessions();
   const { tutors } = useTutors();
   const { recordFor, tutorCheckIn } = useKioskCheckIn();
+  const search = useKioskSearch();
 
   const todayISO = localISODate();
-  const todaysInPerson = sessions
+  const rows = sessions
     .filter((s) => s.location === "in-person" && s.date === todayISO)
-    .sort(bySessionStart);
+    .sort(bySessionStart)
+    .map((session) => {
+      const tutor = getTutorById(tutors, session.tutorId);
+      return { session, tutor, name: tutor ? `${tutor.firstName} ${tutor.lastName}` : "Unassigned tutor" };
+    });
+  const matches = rows
+    .filter((r) => nameMatches(r.name, search.query))
+    .sort((a, b) => Number(!!recordFor(a.session)?.tutorCheckedInAt) - Number(!!recordFor(b.session)?.tutorCheckedInAt));
+  const shown = matches.slice(0, KIOSK_MAX_TILES);
+
+  const checkIn = (session: Session) => {
+    tutorCheckIn(session);
+    search.afterCheckIn();
+  };
 
   return (
-    <KioskBackdrop>
-      <div className="max-w-2xl w-full">
-        <header className="text-center mb-10">
-          <Eyebrow size="lg">Welcome</Eyebrow>
-          <h1 className="font-display font-bold text-2xl sm:text-3xl text-foreground">Front Desk Check-In</h1>
-          <p className="text-muted-foreground text-sm mt-1.5">Tutors — tap your session below when you arrive on site.</p>
-        </header>
+    <KioskBackdrop place="Front desk">
+      <KioskWelcome who="Tutors" query={search.query} onQuery={search.setQuery} />
 
-        <div className="space-y-3">
-          {todaysInPerson.length === 0 ? (
-            <p className="text-center text-muted-foreground py-16 border border-dashed border-border rounded-2xl bg-white/50">
-              No in-person sessions scheduled today.
-            </p>
-          ) : (
-            todaysInPerson.map((session) => {
-              const tutor = getTutorById(tutors, session.tutorId);
-              const checkedIn = !!recordFor(session)?.tutorCheckedInAt;
-              return (
-                <div key={session.id} className="bg-white border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <Avatar name={tutor ? `${tutor.firstName} ${tutor.lastName}` : "?"} size={11} />
-                    <div className="min-w-0">
-                      <p className="font-display font-semibold text-lg text-foreground truncate">
-                        {tutor ? `${tutor.firstName} ${tutor.lastName}` : "Unassigned tutor"}
-                      </p>
-                      <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <CourseTag course={session.course} />
-                        <span className="text-xs text-muted-foreground">{sessionGroupLabel(session)}</span>
-                        <span className="text-xs text-muted-foreground font-mono">{session.clock}</span>
-                      </div>
-                    </div>
-                  </div>
+      <div className="max-w-5xl w-full mt-4">
+        {rows.length === 0 ? (
+          <p className="text-center text-lg text-muted-foreground py-10 border border-dashed border-border rounded-2xl bg-white/60">
+            No in-person sessions scheduled today.
+          </p>
+        ) : shown.length === 0 ? (
+          <KioskNoMatch query={search.query} onClear={() => search.setQuery("")} />
+        ) : (
+          <>
+            <KioskTapLabel />
+            {/* Wide, short tiles; the whole tile is the button: easy to hit on a tablet. */}
+            <div className="flex flex-col gap-2.5">
+              {shown.map(({ session, tutor, name }) => {
+                const record = recordFor(session);
+                const checkedIn = !!record?.tutorCheckedInAt;
+                return (
                   <button
-                    onClick={() => tutorCheckIn(session)}
+                    key={session.id}
+                    type="button"
+                    onClick={() => checkIn(session)}
                     disabled={checkedIn}
-                    className={`flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold transition-colors flex-shrink-0 ${
+                    aria-label={checkedIn ? `${name}, checked in` : `Check in ${name}`}
+                    className={`group text-left rounded-2xl border-2 px-5 py-2.5 flex items-center gap-4 transition-all ${
                       checkedIn
-                        ? "bg-emerald-50 text-emerald-700 cursor-default"
-                        : "bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.98]"
+                        ? "bg-emerald-50 border-emerald-300 cursor-default"
+                        : "bg-white border-border shadow-sm hover:border-primary hover:shadow-md active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
                     }`}
                   >
-                    {checkedIn ? <CheckCircle2 className="w-4 h-4" /> : null}
-                    {checkedIn ? "Checked in" : "Check In"}
+                    <Avatar name={tutor ? name : "?"} size={12} />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-display font-bold text-lg sm:text-xl text-foreground truncate">{name}</p>
+                      <p className="text-base text-muted-foreground truncate">
+                        <span className="font-mono text-foreground">{session.clock}</span> · {sessionGroupLabel(session)}
+                      </p>
+                    </div>
+                    <span className="hidden md:block flex-shrink-0"><CourseTag course={session.course} large /></span>
+                    {checkedIn ? (
+                      <span className="flex items-center gap-2 text-base font-semibold text-emerald-700 flex-shrink-0">
+                        <CheckCircle2 className="w-5 h-5" aria-hidden /> Checked in at {checkedInTime(record?.tutorCheckedInAt)}
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-base font-semibold group-hover:bg-primary/90 flex-shrink-0">
+                        Check in <ArrowRight className="w-4 h-4" aria-hidden />
+                      </span>
+                    )}
                   </button>
-                </div>
-              );
-            })
-          )}
-        </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
+      <KioskQR qrUrl={search.qrUrl} />
     </KioskBackdrop>
   );
 }

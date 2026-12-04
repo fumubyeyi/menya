@@ -52,7 +52,11 @@ function readAttendance(): AttendanceSession[] {
       // stale in a way "missing id" alone can't fix, since the id already exists.
       const upgraded = saved.map((s: AttendanceSession) => {
         const seed = seedById.get(s.id);
-        return seed && seed.sessionId !== undefined && s.sessionId === undefined ? seed : s;
+        if (!seed) return s;
+        // Saved before the seed gained a sessionId link, or before the grade
+        // groups changed (e.g. grades [6, 7]): take the current seed copy.
+        const oldBand = s.scope === "grade" && JSON.stringify(s.grades) !== JSON.stringify(seed.grades);
+        return (seed.sessionId !== undefined && s.sessionId === undefined) || oldBand ? seed : s;
       });
       const savedIds = new Set(saved.map((s: AttendanceSession) => s.id));
       const missingSeed = attendanceSessions.filter((s) => !savedIds.has(s.id));

@@ -5,15 +5,21 @@ import type { Session } from "../types";
 
 const SESSIONS_KEY = "menya:sessions";
 const DEMO_SESSION_TIME = "18:00";
-// One demo session per grade band, each with a tutor whose seed `grades` actually
+// One demo session per grade group, each with a tutor whose seed `grades` actually
 // cover it — so the front desk kiosk always has a few different tutors to check in
-// as, not just the one default tutor login. [10,11,12] keeps CURRENT_TUTOR_ID
+// as, not just the one default tutor login. High School keeps CURRENT_TUTOR_ID
 // (Francoise) so she still matches RecurringSlotsContext's own demoSlotForToday.
 const DEMO_TUTOR_BY_BAND: Record<string, number> = {
-  "6,7": 1,         // Jennifer Chen
-  "8,9": 4,         // Andrew Kim
-  "10,11,12": CURRENT_TUTOR_ID, // Francoise Umubyeyi
+  "5": 3,           // Maria Rodriguez
+  "6": 1,           // Jennifer Chen
+  "7": 4,           // Andrew Kim
+  "8": 2,           // David Thompson
+  "9,10,11,12": CURRENT_TUTOR_ID, // Francoise Umubyeyi
 };
+// Seed in-person sessions saved by a browser before the grade groups changed
+// (e.g. "Grades 6, 7 Group") — replaced by the current seed copy on load.
+const isOldBand = (s: Session) => s.course === "All Courses" && /^Grades? [\d, ]+ Group$/.test(s.student)
+  && !GRADE_GROUPS.some((g) => s.student === `${g.length === 1 ? `Grade ${g[0]}` : `Grades ${g.join(", ")}`} Group`);
 // Reserved negative ids for the demo rows above — Math.max(...) in addSessions
 // ignores them, so real sessions keep incrementing from the highest positive seed
 // id instead of jumping past them (same convention as AttendanceContext's demo rows).
@@ -32,11 +38,13 @@ function demoTodaySessions(): Session[] {
 // plain hook (multiple independent views all need to see newly-scheduled sessions).
 function readSessions(): Session[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(SESSIONS_KEY) ?? "null");
+    let saved = JSON.parse(localStorage.getItem(SESSIONS_KEY) ?? "null");
     if (Array.isArray(saved) && saved.length > 0 && typeof saved[0]?.student === "string") {
       // Backfill any seed sessions added after this browser's localStorage was first
       // populated (e.g. the in-person history rows) — saved data always wins for ids
       // it already has, so nothing a user has since edited or removed gets clobbered.
+      const seedById = new Map(sessions.map((s) => [s.id, s]));
+      saved = saved.map((s: Session) => (isOldBand(s) && seedById.has(s.id) ? seedById.get(s.id)! : s));
       const savedIds = new Set(saved.map((s: Session) => s.id));
       const missingSeed = sessions.filter((s) => !savedIds.has(s.id));
       // Drop any previously-saved copy of the demo rows before re-adding fresh ones —

@@ -15,11 +15,37 @@ export const students: Student[] = [
   { id: 7, name: "Amara Osei",       grade: 6, courses: ["Pre-Alg", "Geometry"],       progress: 88, sessions: 14, streak: 6, status: "exceeding",     location: "Columbus, OH"   },
   { id: 8, name: "Noah Fitzgerald",  grade: 9, courses: ["Pre-Calculus", "Calculus"],  progress: 61, sessions: 7,  streak: 1, status: "needs-support", location: "Boston, MA"     },
   // Grades 10-12 previously had no seed students at all, which left Francoise's
-  // (tutorId 5 — the default tutor login) in-person Grades 10,11,12 sessions with
+  // (tutorId 5 — the default tutor login) in-person High School sessions with
   // an empty roster and no attendance data despite being the default account.
   { id: 9,  name: "Ethan Brooks",   grade: 10, courses: ["Pre-Calculus", "Calculus"], progress: 74, sessions: 10, streak: 3, status: "on-track",      location: "Denver, CO"     },
   { id: 10, name: "Priya Nair",     grade: 11, courses: ["Calculus"],                 progress: 89, sessions: 13, streak: 7, status: "exceeding",     location: "Seattle, WA"    },
+  // Fills out every grade group (5, 6, 7, 8, High School) to five students so
+  // each classroom kiosk and roll call has a real roster.
+  // Grade 5
+  { id: 11, name: "Mia Thompson",     grade: 5,  courses: ["Pre-Alg"],                   progress: 72, sessions: 6,  streak: 2, status: "on-track",      location: "Atlanta, GA"    },
+  { id: 12, name: "Liam Okafor",      grade: 5,  courses: ["Pre-Alg"],                   progress: 58, sessions: 5,  streak: 1, status: "needs-support", location: "Houston, TX"    },
+  { id: 13, name: "Zoe Martinez",     grade: 5,  courses: ["Pre-Alg"],                   progress: 86, sessions: 8,  streak: 4, status: "exceeding",     location: "Phoenix, AZ"    },
+  { id: 14, name: "Elijah Carter",    grade: 5,  courses: ["Pre-Alg"],                   progress: 67, sessions: 7,  streak: 2, status: "on-track",      location: "Memphis, TN"    },
+  { id: 15, name: "Ava Nguyen",       grade: 5,  courses: ["Pre-Alg"],                   progress: 49, sessions: 4,  streak: 0, status: "at-risk",       location: "San Jose, CA"   },
+  // Grade 6
+  { id: 16, name: "Lucas Bennett",    grade: 6,  courses: ["Pre-Alg"],                   progress: 75, sessions: 9,  streak: 3, status: "on-track",      location: "Columbus, OH"   },
+  { id: 17, name: "Chloe Adeyemi",    grade: 6,  courses: ["Pre-Alg", "Geometry"],       progress: 81, sessions: 10, streak: 5, status: "on-track",      location: "Chicago, IL"    },
+  { id: 18, name: "Mateo Garcia",     grade: 6,  courses: ["Pre-Alg"],                   progress: 60, sessions: 6,  streak: 1, status: "needs-support", location: "El Paso, TX"    },
+  // Grade 7
+  { id: 19, name: "Harper Wilson",    grade: 7,  courses: ["Algebra", "Statistics"],     progress: 79, sessions: 11, streak: 4, status: "on-track",      location: "Raleigh, NC"    },
+  { id: 20, name: "Kofi Mensah",      grade: 7,  courses: ["Algebra"],                   progress: 52, sessions: 6,  streak: 1, status: "at-risk",       location: "Newark, NJ"     },
+  { id: 21, name: "Layla Hassan",     grade: 7,  courses: ["Algebra", "Geometry"],       progress: 90, sessions: 12, streak: 6, status: "exceeding",     location: "Dearborn, MI"   },
+  // Grade 8
+  { id: 22, name: "Gabriel Santos",   grade: 8,  courses: ["Algebra", "Geometry"],       progress: 68, sessions: 9,  streak: 2, status: "on-track",      location: "Miami, FL"      },
+  { id: 23, name: "Nia Robinson",     grade: 8,  courses: ["Geometry", "Statistics"],    progress: 84, sessions: 12, streak: 5, status: "exceeding",     location: "Philadelphia, PA" },
+  { id: 24, name: "Owen Park",        grade: 8,  courses: ["Algebra"],                   progress: 57, sessions: 7,  streak: 1, status: "needs-support", location: "Portland, OR"   },
+  // High School
+  { id: 25, name: "Sophia Ramirez",   grade: 12, courses: ["Calculus", "Statistics"],    progress: 82, sessions: 14, streak: 5, status: "on-track",      location: "Los Angeles, CA" },
 ];
+
+// Seed students added after the first release. Browsers that saved the roster
+// before they existed get them added once (see StudentsContext).
+export const GROUP_SEED_STUDENT_IDS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
 
 export const sessions: Session[] = [
   { id: 1,  student: "Aaliyah Johnson",  tutorId: 1, course: "Algebra",       time: "Today",    clock: "3:30 PM", duration: 60, status: "upcoming", meetingId: "add_real_meeting_id", password: "add_real_passcode" },
@@ -47,16 +73,16 @@ export const sessions: Session[] = [
   // In-person group sessions — same shape "Add Session"/Notify Tutors publish, but
   // pre-seeded with past dates so a tutor's Schedule > In-Person > Session History
   // isn't empty on first load.
-  { id: 12, student: "Grades 6, 7 Group",       tutorId: 1, course: "All Courses", date: "2026-08-10", time: "Aug 10", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
+  { id: 12, student: "Grade 7 Group",           tutorId: 1, course: "All Courses", date: "2026-08-10", time: "Aug 10", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
   // Co-tutored: same group/date/time as id 12, second tutor assigned — demonstrates
   // that the roll call one of them logs is visible to both (see attendanceForSession).
-  { id: 18, student: "Grades 6, 7 Group",       tutorId: 3, course: "All Courses", date: "2026-08-10", time: "Aug 10", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
-  { id: 13, student: "Grades 8, 9 Group",       tutorId: 4, course: "All Courses", date: "2026-08-12", time: "Aug 12", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
-  { id: 14, student: "Grades 10, 11, 12 Group", tutorId: 5, course: "All Courses", date: "2026-08-10", time: "Aug 10", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
-  { id: 15, student: "Grades 10, 11, 12 Group", tutorId: 5, course: "All Courses", date: "2026-08-17", time: "Aug 17", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
-  { id: 16, student: "Grades 8, 9 Group",       tutorId: 2, course: "All Courses", date: "2026-08-19", time: "Aug 19", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
+  { id: 18, student: "Grade 6 Group",           tutorId: 3, course: "All Courses", date: "2026-08-10", time: "Aug 10", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
+  { id: 13, student: "Grade 8 Group",           tutorId: 4, course: "All Courses", date: "2026-08-12", time: "Aug 12", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
+  { id: 14, student: "High School Group",       tutorId: 5, course: "All Courses", date: "2026-08-10", time: "Aug 10", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
+  { id: 15, student: "High School Group",       tutorId: 5, course: "All Courses", date: "2026-08-17", time: "Aug 17", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
+  { id: 16, student: "High School Group",       tutorId: 2, course: "All Courses", date: "2026-08-19", time: "Aug 19", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
   { id: 17, student: "Pre-Alg Group",           tutorId: 3, course: "Pre-Alg",     date: "2026-08-12", time: "Aug 12", clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
-  { id: 19, student: "Grades 6, 7 Group",       tutorId: 1, course: "All Courses", date: "2026-08-03", time: "Aug 3",  clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
+  { id: 19, student: "Grade 6 Group",           tutorId: 1, course: "All Courses", date: "2026-08-03", time: "Aug 3",  clock: "6:00 PM", duration: 120, status: "scheduled", type: "tutoring", location: "in-person" },
 ];
 
 // Curriculum library — math courses only for now (other courses to follow later).
@@ -1343,9 +1369,9 @@ export const curriculum: CurriculumCourse[] = [
 
 export const tutors: Tutor[] = [
   { id: 1, firstName: "Jennifer", lastName: "Chen",      courses: ["Algebra", "Geometry"],        grades: [6, 7, 8, 9],       description: "Breaks down algebra and geometry into visual, step-by-step problems so abstract rules finally click. Patient with students who need concepts repeated a few different ways.", profession: "Middle School Math Teacher" },
-  { id: 2, firstName: "David",    lastName: "Thompson",  courses: ["Algebra II", "Calculus"],     grades: [9, 10, 11, 12],    description: "Makes algebra II and calculus click by tying abstract rules to real-world modeling and hands-on problem-solving instead of rote memorization.", profession: "Data Analyst" },
-  { id: 3, firstName: "Maria",    lastName: "Rodriguez", courses: ["Pre-Alg", "Statistics"],      grades: [6, 7, 8, 9, 10],   description: "Builds strong number-sense foundations in pre-algebra and statistics, with a calm, encouraging style that's great for students still building math confidence.", profession: "Actuary" },
-  { id: 4, firstName: "Andrew",   lastName: "Kim",       courses: ["Geometry", "Pre-Calculus"],   grades: [8, 9, 10, 11],     description: "Turns geometry and pre-calculus into everyday phenomena students can see and test themselves, focusing on visual intuition before formulas.", profession: "Civil Engineer" },
+  { id: 2, firstName: "David",    lastName: "Thompson",  courses: ["Algebra II", "Calculus"],     grades: [8, 9, 10, 11, 12], description: "Makes algebra II and calculus click by tying abstract rules to real-world modeling and hands-on problem-solving instead of rote memorization.", profession: "Data Analyst" },
+  { id: 3, firstName: "Maria",    lastName: "Rodriguez", courses: ["Pre-Alg", "Statistics"],      grades: [5, 6, 7, 8, 9, 10], description: "Builds strong number-sense foundations in pre-algebra and statistics, with a calm, encouraging style that's great for students still building math confidence.", profession: "Actuary" },
+  { id: 4, firstName: "Andrew",   lastName: "Kim",       courses: ["Geometry", "Pre-Calculus"],   grades: [7, 8, 9, 10, 11],  description: "Turns geometry and pre-calculus into everyday phenomena students can see and test themselves, focusing on visual intuition before formulas.", profession: "Civil Engineer" },
   { id: 5, firstName: "Francoise",lastName: "Umubyeyi",  courses: ["Pre-Calculus", "Calculus"],   grades: [9, 10, 11, 12],    description: "Guides students through pre-calculus and calculus with a focus on problem-solving strategy, helping them recognize patterns across problem types rather than memorizing steps.", profession: "Software Engineer" },
 ];
 
@@ -1523,40 +1549,38 @@ export const attendanceSessions: AttendanceSession[] = [
   // Linked via sessionId to the seeded in-person Session records above (ids 12/13/16/19)
   // so a tutor's Session History and Attendance page tell the same story, with real
   // per-student notes rather than a single placeholder line.
-  { id: 2, tutorId: 1, scope: "grade", grades: [6, 7], date: "2026-08-10", sessionId: 12, createdAt: "2026-08-10T20:05:00Z",
+  { id: 2, tutorId: 1, scope: "grade", grades: [7], date: "2026-08-10", sessionId: 12, createdAt: "2026-08-10T20:05:00Z",
     entries: [
       { studentId: 1, status: "present", notes: "Picked up simplifying radicals quickly today — ready for the next problem set." },
       { studentId: 5, status: "present", notes: "Needed a refresher on combining like terms before joining the group activity." },
     ] },
   { id: 3, tutorId: 3, scope: "course", course: "Pre-Alg", date: "2026-06-16", createdAt: "2026-06-16T16:32:00Z",
     entries: [{ studentId: 3, status: "present" }, { studentId: 7, status: "absent" }] },
-  { id: 4, tutorId: 4, scope: "grade", grades: [8, 9], date: "2026-08-12", sessionId: 13, createdAt: "2026-08-12T20:02:00Z",
+  { id: 4, tutorId: 4, scope: "grade", grades: [8], date: "2026-08-12", sessionId: 13, createdAt: "2026-08-12T20:02:00Z",
     entries: [
       { studentId: 2, status: "present", notes: "Still mixing up signs when distributing negatives — flagged for extra practice." },
       { studentId: 6, status: "present", notes: "Confidently walked his table group through the word problems today." },
     ] },
   { id: 5, tutorId: 5, scope: "course", course: "Calculus", date: "2026-06-19", createdAt: "2026-06-19T17:03:00Z",
     entries: [{ studentId: 2, status: "present" }, { studentId: 6, status: "absent" }, { studentId: 8, status: "present" }] },
-  { id: 6, tutorId: 2, scope: "grade", grades: [8, 9], date: "2026-08-19", sessionId: 16, createdAt: "2026-08-19T20:04:00Z",
+  { id: 6, tutorId: 2, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-19", sessionId: 16, createdAt: "2026-08-19T20:04:00Z",
     entries: [
       { studentId: 4, status: "absent", notes: "Absent — family conflict per parent text. Needs a catch-up before next week's group." },
       { studentId: 8, status: "present", notes: "Engaged well but ran out of time on the last two problems; assign as homework." },
     ] },
-  { id: 7, tutorId: 1, scope: "grade", grades: [6, 7], date: "2026-08-03", sessionId: 19, createdAt: "2026-08-03T20:06:00Z",
+  { id: 7, tutorId: 1, scope: "grade", grades: [6], date: "2026-08-03", sessionId: 19, createdAt: "2026-08-03T20:06:00Z",
     entries: [
-      { studentId: 1, status: "present", notes: "First session with the group — comfortable with one-step equations already." },
       { studentId: 3, status: "present", notes: "Strong number sense; finished early and helped a table-mate check their work." },
-      { studentId: 5, status: "present" },
       { studentId: 7, status: "absent", notes: "Absent — tutor left a voicemail, no response yet." },
     ] },
-  // Francoise (tutorId 5) — the default tutor login — linked to her Grades 10,11,12
-  // sessions (ids 14/15), now that grades 10-12 have real seed students (9/10).
-  { id: 8, tutorId: 5, scope: "grade", grades: [10, 11, 12], date: "2026-08-10", sessionId: 14, createdAt: "2026-08-10T20:07:00Z",
+  // Francoise (tutorId 5) — the default tutor login — linked to her High School
+  // sessions (ids 14/15).
+  { id: 8, tutorId: 5, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-10", sessionId: 14, createdAt: "2026-08-10T20:07:00Z",
     entries: [
       { studentId: 9,  status: "present", notes: "Confident with limits, but still mixing up removable vs. non-removable discontinuities." },
       { studentId: 10, status: "present", notes: "Nailed today's related-rates problems — ready to move ahead of the group." },
     ] },
-  { id: 9, tutorId: 5, scope: "grade", grades: [10, 11, 12], date: "2026-08-17", sessionId: 15, createdAt: "2026-08-17T20:08:00Z",
+  { id: 9, tutorId: 5, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-17", sessionId: 15, createdAt: "2026-08-17T20:08:00Z",
     entries: [
       { studentId: 9,  status: "present", notes: "Seemed distracted today — worth checking in before next session." },
       { studentId: 10, status: "absent",  notes: "Absent — college info session conflict, per email." },
@@ -1566,7 +1590,7 @@ export const attendanceSessions: AttendanceSession[] = [
 // Students matching a roll call's scope — every student across the grade band, or
 // every student enrolled in the course — so a tutor's roster auto-populates before
 // they mark individual exceptions. `value` for grade scope is a comma-joined grade
-// band, e.g. "6,7" (matching RecurringSlot.grades / GRADE_GROUPS).
+// group, e.g. "7" or "9,10,11,12" (matching RecurringSlot.grades / GRADE_GROUPS).
 export function studentsForAttendanceScope(studentList: Student[], scope: AttendanceScope, value: string): Student[] {
   if (scope === "course") return studentList.filter((s) => s.courses.includes(value));
   const grades = value.split(",").map(Number);
@@ -1580,7 +1604,11 @@ export function attendanceRate(entries: AttendanceEntry[]): number {
 }
 
 export function attendanceSessionLabel(session: AttendanceSession): string {
-  return session.scope === "grade" ? `Grades ${(session.grades ?? []).join(", ")}` : (session.course ?? "");
+  if (session.scope !== "grade") return session.course ?? "";
+  const g = session.grades ?? [];
+  // Same wording as gradesSummary (lib/constants), which this module can't import.
+  if (g.length === 4 && [9, 10, 11, 12].every((x) => g.includes(x))) return "High School";
+  return g.length === 1 ? `Grade ${g[0]}` : `Grades ${g.join(", ")}`;
 }
 
 export const sofia = students.find((s) => s.id === CURRENT_STUDENT_ID)!;

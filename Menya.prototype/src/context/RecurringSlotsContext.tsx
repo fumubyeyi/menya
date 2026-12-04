@@ -8,8 +8,8 @@ const SKIPPED_OCCURRENCES_KEY = "menya:skippedOccurrences";
 // template and the tutor-facing preference picker can't drift apart again.
 const RECURRING_DEFAULT_DAYS = PREFERENCE_DAYS;
 const RECURRING_DEFAULT_TIME = "18:00";
-// Grade band assigned to the default tutor login for today's weekday (see below) —
-// [10,11,12] is the band that overlaps her seed `grades: [9,10,11,12]`.
+// Grade group assigned to the default tutor login for today's weekday (see below) —
+// High School, which matches her seed `grades: [9,10,11,12]`.
 const DEMO_GRADE_BAND = GRADE_GROUPS[GRADE_GROUPS.length - 1];
 
 // Most in-person sessions land on the same recurring weekly slots by grade band.
@@ -54,7 +54,10 @@ function readRecurringSlots(): RecurringSlot[] {
     const saved = JSON.parse(localStorage.getItem(RECURRING_SLOTS_KEY) ?? "null");
     // Slots saved before the per-slot "time" field existed only had day/grades/tutorIds —
     // backfill a default time so old localStorage data doesn't crash any time-based sort.
-    if (Array.isArray(saved) && saved.length > 0) {
+    // Slots saved before the grade groups changed (6–7, 8–9, 10–12) don't match
+    // any current group: start over from the template rather than keep them.
+    const current = (grades: number[]) => GRADE_GROUPS.some((g) => g.length === grades.length && g.every((x) => grades.includes(x)));
+    if (Array.isArray(saved) && saved.length > 0 && saved.every((slot: RecurringSlot) => current(slot.grades ?? []))) {
       const withTime = saved.map((slot) => ({ time: RECURRING_DEFAULT_TIME, ...slot }));
       // Same idea as the fresh-load case above, but for a browser that already has
       // slots saved from a previous day — inject today's demo slot if this is the
@@ -69,7 +72,7 @@ function readRecurringSlots(): RecurringSlot[] {
 }
 
 // A single projected (not-yet-published) occurrence of a slot that a tutor has
-// cancelled — e.g. "slot-Monday-10,11,12|2026-09-15". Distinct from deleteSlot,
+// cancelled — e.g. "slot-Monday-9,10,11,12|2026-09-15". Distinct from deleteSlot,
 // which removes the whole standing weekly commitment; this only skips one date.
 function occurrenceKey(slotId: string, date: string): string {
   return `${slotId}|${date}`;

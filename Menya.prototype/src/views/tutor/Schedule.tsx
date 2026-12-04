@@ -25,7 +25,7 @@ import type { AttendanceSession, Student } from "../../types";
 import { clockMinutes, byRecordDateDesc, bySessionStartDesc, labelToISO } from "../../lib/sessionOrder";
 
 // The grade band or course an in-person group session was booked for — reversed
-// from the "Grades 6, 7 Group" / "<Course> Group" label the same way editing one
+// from the "Grade 7 Group" / "High School Group" / "<Course> Group" label the same way editing one
 // (or taking attendance for one) already does.
 function groupLabel(session: Session): string {
   const parsed = parseGroupLabel(session.student, session.course);

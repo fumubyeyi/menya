@@ -1,19 +1,47 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { students } from "../data";
+import { students, GROUP_SEED_STUDENT_IDS } from "../data";
 import type { Student } from "../types";
 
 const STUDENTS_KEY = "menya:students";
+// Set once the grade-group seed students have been added to a saved roster, so
+// one the program later removes doesn't come back on the next load.
+const GROUP_SEED_KEY = "menya:students:groupSeed";
 
 // Same Context+localStorage pattern as TutorsContext — see TutorsContext.tsx
 // for why this needs to be a context rather than a plain hook.
 function readStudents(): Student[] {
   try {
     const saved = JSON.parse(localStorage.getItem(STUDENTS_KEY) ?? "null");
-    if (Array.isArray(saved) && saved.length > 0 && typeof saved[0]?.name === "string") return saved;
+    if (Array.isArray(saved) && saved.length > 0 && typeof saved[0]?.name === "string") {
+      return localStorage.getItem(GROUP_SEED_KEY) ? saved : addGroupSeed(saved);
+    }
   } catch {
     // fall through to seed data
   }
+  // The seed already includes the group students.
+  try { localStorage.setItem(GROUP_SEED_KEY, "1"); } catch { /* storage unavailable */ }
   return students;
+}
+
+// Adds the grade-group seed students to a roster saved before they existed.
+// Matched by name; one whose id is already taken (a student added by hand)
+// gets the next free id.
+function addGroupSeed(saved: Student[]): Student[] {
+  const names = new Set(saved.map((s) => s.name));
+  const ids = new Set(saved.map((s) => s.id));
+  // Past every saved and seed id, so a moved student can't land on another's id.
+  let nextId = Math.max(0, ...saved.map((s) => s.id), ...students.map((s) => s.id)) + 1;
+  const additions = students
+    .filter((s) => GROUP_SEED_STUDENT_IDS.includes(s.id) && !names.has(s.name))
+    .map((s) => (ids.has(s.id) ? { ...s, id: nextId++ } : s));
+  const next = [...saved, ...additions];
+  try {
+    localStorage.setItem(STUDENTS_KEY, JSON.stringify(next));
+    localStorage.setItem(GROUP_SEED_KEY, "1");
+  } catch {
+    // storage unavailable: still show the full roster this session
+  }
+  return next;
 }
 
 type NewStudent = Omit<Student, "id" | "progress" | "sessions" | "streak">;

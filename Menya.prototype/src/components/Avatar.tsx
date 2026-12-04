@@ -12,8 +12,10 @@ export default function Avatar({ name, size = 9 }: { name: string; size?: number
   const px = size * 4; // Tailwind's spacing scale: 1 unit = 0.25rem = 4px
   return (
     <div
-      className="rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0"
-      style={{ width: px, height: px, backgroundColor: AVATAR_BG }}
+      className="rounded-full flex items-center justify-center text-white font-semibold flex-shrink-0"
+      // Initials grow with the circle (12px at the usual sizes, ~17px on the
+      // kiosks' large tiles) so they stay readable from a step away.
+      style={{ width: px, height: px, backgroundColor: AVATAR_BG, fontSize: Math.max(12, Math.round(px * 0.3)) }}
     >
       {initials}
     </div>

@@ -12,7 +12,7 @@ import { useAttendance } from "../../context/AttendanceContext";
 import { useStudents } from "../../context/StudentsContext";
 import { useRecurringSlots } from "../../context/RecurringSlotsContext";
 import { attendanceRate, attendanceSessionLabel, getTutorById } from "../../data";
-import { ALL_COURSES, GRADE_GROUPS, formatTime12h, rateCls, presenceCls, shortDate, weekdayName } from "../../lib/constants";
+import { ALL_COURSES, GRADE_GROUPS, gradesSummary, formatTime12h, rateCls, presenceCls, shortDate, weekdayName } from "../../lib/constants";
 import { bySessionStart } from "../../lib/sessionOrder";
 
 const STATUS_TABS = [
@@ -178,7 +178,7 @@ function InPersonAttendance() {
           <FilterSelect label={scope === "grade" ? "Grade group" : "Course"} value={value} onChange={setValue}
             allLabel={scope === "grade" ? "All grades" : "All courses"}
             options={scope === "grade"
-              ? GRADE_GROUPS.map((g) => ({ value: g.join(","), label: `Grades ${g.join(", ")}` }))
+              ? GRADE_GROUPS.map((g) => ({ value: g.join(","), label: gradesSummary(g) }))
               : ALL_COURSES.map((c) => ({ value: c, label: c }))} />
           <FilterSelect label="Dates" value={datePreset} onChange={setDatePreset} allLabel="All dates"
             options={[...DATE_PRESETS, { value: "range", label: "Date range" }]} />

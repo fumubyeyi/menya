@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { LogIn, ChevronDown, UserCheck, GraduationCap, Menu, X } from "lucide-react";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../app/components/ui/dropdown-menu";
-import { GRADE_GROUPS, gradeGroupId } from "../lib/constants";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "../app/components/ui/dropdown-menu";
+import { GRADE_GROUPS, gradeGroupLabel, classroomKioskPath } from "../lib/constants";
 
-// Demo grade band the kiosks always have a live session for (see SessionsContext's
-// demoTodaySessions) — lets this link work for anyone opening it cold, without first
-// needing a real session published for today.
-const DEMO_STUDENT_KIOSK_HREF = `/kiosk/students/grade/${gradeGroupId(GRADE_GROUPS[GRADE_GROUPS.length - 1])}`;
+// One classroom (student) check-in kiosk per grade group.
+const CLASSROOMS = GRADE_GROUPS.map((grades) => ({ label: gradeGroupLabel(grades), to: classroomKioskPath(grades) }));
 
 // Shared header for every unauthenticated page (Login, About, Success Stories) —
 // previously each one duplicated its own version of this, so editing one (like
@@ -62,13 +60,17 @@ export default function PublicHeader() {
             className="flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 data-[state=open]:bg-muted data-[state=open]:text-foreground">
             Check-In <ChevronDown className="w-3.5 h-3.5" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[10rem] rounded-lg">
+          <DropdownMenuContent align="end" className="min-w-[12rem] rounded-lg">
             <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground focus:bg-muted focus:text-foreground">
-              <Link to="/kiosk/tutors"><UserCheck />Tutor Check-In</Link>
+              <Link to="/kiosk/tutors"><UserCheck />Tutor check-in</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground focus:bg-muted focus:text-foreground">
-              <Link to={DEMO_STUDENT_KIOSK_HREF}><GraduationCap />Student Check-In</Link>
-            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="px-3 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Student check-in</DropdownMenuLabel>
+            {CLASSROOMS.map((room) => (
+              <DropdownMenuItem key={room.to} asChild className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground focus:bg-muted focus:text-foreground">
+                <Link to={room.to}><GraduationCap />{room.label}</Link>
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
         {/* Sign In, next to Check-In (it's temporary) */}
@@ -100,11 +102,14 @@ export default function PublicHeader() {
               Check-In
             </div>
             <Link to="/kiosk/tutors" className={mobileLinkClass}>
-              <UserCheck className="w-4 h-4 flex-shrink-0" />Tutor Check-In
+              <UserCheck className="w-4 h-4 flex-shrink-0" />Tutor check-in
             </Link>
-            <Link to={DEMO_STUDENT_KIOSK_HREF} className={mobileLinkClass}>
-              <GraduationCap className="w-4 h-4 flex-shrink-0" />Student Check-In
-            </Link>
+            <div className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Student check-in</div>
+            {CLASSROOMS.map((room) => (
+              <Link key={room.to} to={room.to} className={mobileLinkClass}>
+                <GraduationCap className="w-4 h-4 flex-shrink-0" />{room.label}
+              </Link>
+            ))}
             <div className="border-t border-border p-3">
               <button
                 onClick={() => { setMobileOpen(false); navigate("/login"); }}

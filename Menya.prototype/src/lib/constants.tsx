@@ -18,6 +18,13 @@ export const ALL_COURSES = Object.keys(courseColor);
 
 // The Program staff accounts (the demo sign-ins on the login page). Also the
 // "Program staff" choices for who follows up with an alumnus.
+// The tutoring program running this Menya instance (shown on the kiosks).
+// A demo placeholder: change it here.
+export const PROGRAM_NAME = "Bright Futures Tutoring";
+
+// Grades 9–12 are planned and checked in as one group, labelled "High School".
+export const HIGH_SCHOOL = [9, 10, 11, 12];
+
 export const PROGRAM_STAFF: Record<"staff" | "admin", { name: string; email: string }> = {
   staff: { name: "Taylor Reed",    email: "taylor.reed@menya.example.org" },
   admin: { name: "Jordan Alvarez", email: "jordan.alvarez@menya.example.org" },
@@ -30,12 +37,13 @@ export const TUTOR_GRADES = [6, 7, 8, 9, 10, 11, 12];
 // self-service on the tutor's own Home page.
 export const PREFERENCE_DAYS = ["Monday", "Wednesday"];
 
-// In-person sessions are planned and rolled up by grade band, not individual grade —
-// see the Recurring Slots table under Program > Schedule. Anything filtering or
-// grouping session/attendance data by grade should use these same three bands.
-export const GRADE_GROUPS: number[][] = [[6, 7], [8, 9], [10, 11, 12]];
+// In-person sessions are planned and rolled up by grade group — see the Recurring
+// Slots table under Program > Schedule. Anything filtering or grouping
+// session/attendance data by grade should use these same five groups: one per
+// middle-school grade, then all of high school together.
+export const GRADE_GROUPS: number[][] = [[5], [6], [7], [8], HIGH_SCHOOL];
 
-// Maps an individual grade to its containing band, e.g. grade 7 -> [6, 7] —
+// Maps an individual grade to its containing band, e.g. grade 10 -> [9, 10, 11, 12] —
 // for anywhere that needs to go from a single student's grade to the band
 // Program's Recurring Slots are actually scheduled against. Falls back to a
 // single-grade band so callers never have to null-check.
@@ -50,6 +58,17 @@ export function gradeGroupFor(grade: number): number[] {
 export function gradeGroupId(grades: number[]): number {
   const index = GRADE_GROUPS.findIndex((g) => sameGrades(g, grades));
   return index === -1 ? -1 : index + 1;
+}
+
+// "Grade 6" / "High School": how a grade group reads on the kiosks and the
+// Check-In menu (same as gradesSummary).
+export function gradeGroupLabel(grades: number[]): string {
+  return gradesSummary(grades);
+}
+
+// The classroom (student) check-in kiosk for a grade band.
+export function classroomKioskPath(grades: number[]): string {
+  return `/kiosk/students/grade/${gradeGroupId(grades)}`;
 }
 
 // Reverse of gradeGroupId — resolves a kiosk URL's id back to the grade band it
@@ -283,17 +302,19 @@ export function isNumericAnswerCorrect(input: string, expected: string): boolean
 // a tutor's Attendance page so a grade band reads identically everywhere it's shown.
 export function gradesSummary(grades: number[]): string {
   if (grades.length === 0) return "";
+  if (sameGrades(grades, HIGH_SCHOOL)) return "High School";
   if (grades.length === 1) return `Grade ${grades[0]}`;
   return `Grades ${[...grades].sort((a, b) => a - b).join(", ")}`;
 }
 
-// Reverses the "Grade 7 Group" / "Grades 6, 8 Group" / "<Course> Group" label an
+// Reverses the "Grade 7 Group" / "High School Group" / "Grades 6, 8 Group" / "<Course> Group" label an
 // in-person Session's student/course fields get set to when published — so editing
 // an existing group, or taking attendance for one, can re-derive which grades or
 // course it was originally planned by.
 export function parseGroupLabel(student: string, course: string): { scope: "grade" | "course"; grades: number[]; courseValue: string } {
   if (course === "All Courses") {
     const inner = student.replace(/ Group$/, "").replace(/^Grades? /, "");
+    if (inner === "High School") return { scope: "grade", grades: [...HIGH_SCHOOL], courseValue: "" };
     const grades = inner.split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => !Number.isNaN(n));
     return { scope: "grade", grades, courseValue: "" };
   }
@@ -426,7 +447,7 @@ export function localISODate(date: Date = new Date()): string {
 }
 
 // Grade bands are stored as-authored, not sorted, so two lists naming the same
-// band (e.g. a slot's [10,11,12] vs a URL param's [11,10,12]) need order-independent
+// band (e.g. a slot's [9,10,11,12] vs a URL param's [10,9,11,12]) need order-independent
 // comparison — shared by the tutor's Attendance page and the student kiosk, which
 // both need to match a grade band against one already on hand.
 export function sameGrades(a: number[], b: number[]): boolean {
