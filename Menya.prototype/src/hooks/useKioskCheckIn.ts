@@ -51,6 +51,7 @@ export function useKioskCheckIn() {
       ...attendanceFieldsFor(session),
       entries: roster.map((s) => ({ studentId: s.id, status: "absent" })),
       tutorCheckedInAt: now,
+      fromCheckIn: true,
     });
   };
 
@@ -74,6 +75,7 @@ export function useKioskCheckIn() {
         status: s.id === studentId ? ("present" as const) : ("absent" as const),
         checkedInAt: s.id === studentId ? now : undefined,
       })),
+      fromCheckIn: true,
     });
   };
 

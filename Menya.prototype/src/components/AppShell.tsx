@@ -25,15 +25,18 @@ type NavItem = { to: string; label: string; short?: string; Icon: React.ElementT
 const NAV: Record<Role, NavItem[]> = {
   program: [
     { to: "/program/dashboard",  label: "Dashboard",  Icon: LayoutDashboard },
-    { to: "/program/students",   label: "Students",   Icon: Users           },
-    { to: "/program/curriculum", label: "Curriculum", Icon: BookOpen        },
-    { to: "/program/attendance", label: "Attendance", Icon: ClipboardCheck,
+    { to: "/program/students",   label: "Students",   Icon: Users,
       children: [
-        { to: "/program/attendance/in-person", label: "In-person" },
-        { to: "/program/attendance/online",    label: "Online"    },
+        { to: "/program/students",            label: "Roster"     },
+        { to: "/program/students/attendance", label: "Attendance" },
       ] },
+    { to: "/program/curriculum", label: "Curriculum", Icon: BookOpen        },
     { to: "/program/schedule",   label: "Schedule",   Icon: CalendarRange   },
-    { to: "/program/tutors",     label: "Tutors",     Icon: UserCog         },
+    { to: "/program/tutors",     label: "Tutors",     Icon: UserCog,
+      children: [
+        { to: "/program/tutors",            label: "Directory"  },
+        { to: "/program/tutors/attendance", label: "Attendance" },
+      ] },
     { to: "/program/alumni",     label: "Alumni",     Icon: Award,
       children: [
         { to: "/program/alumni/insights",  label: "Insights"  },
@@ -134,9 +137,10 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
     "/program/dashboard":  "Program Overview",
     "/program/students":   "Student Roster",
     "/program/curriculum": "Curriculum Library",
-    "/program/attendance": "Attendance",
     "/program/schedule":   "Schedule",
     "/program/tutors":     "Tutors",
+    "/program/students/attendance": "Student Attendance",
+    "/program/tutors/attendance":   "Tutor Attendance",
     "/program/alumni":     "Alumni Tracking",
     "/tutor/home":         "My Home",
     "/tutor/students":     "My Students",
@@ -150,10 +154,19 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
     "/student/module":     "Module Workspace",
   };
 
+  // A sub-page link is highlighted when the address is it or below it, unless a
+  // sibling with a longer address matches better (Tutors > Directory is
+  // /program/tutors, but /program/tutors/attendance belongs to Attendance).
+  const under = (path: string, to: string) => path === to || path.startsWith(to + "/");
+  const childActive = (to: string, siblings: { to: string }[]) =>
+    under(location.pathname, to) && !siblings.some((o) => o.to.length > to.length && under(location.pathname, o.to));
+
   const basePath = "/" + location.pathname.split("/").slice(1, 3).join("/");
-  const pageTitle = titleMap[basePath] ?? "Dashboard";
+  // Sub-pages such as /program/tutors/attendance have their own title.
+  const subPath = "/" + location.pathname.split("/").slice(1, 4).join("/");
+  const pageTitle = titleMap[subPath] ?? titleMap[basePath] ?? "Dashboard";
   // Everyone navigates from a top bar on wide screens (see the sidebar note).
-  // Program has seven links, so between lg and xl they show as icons only
+  // Program has six links, so between lg and xl they show as icons only
   // (the name is still read out, and shown on hover).
   const iconOnly = role === "program";
   // My Courses stays highlighted while inside a module.
@@ -192,7 +205,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
               </p>
               {children.map((c) => (
                 <NavLink key={c.to} to={c.to} onClick={() => setMobileOpen(false)}
-                  className={({ isActive }) => `w-full flex items-center pl-10 pr-3 py-2 rounded-lg text-sm transition-all ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" : "text-sidebar-foreground hover:bg-sidebar-accent/60"}`}>
+                  className={() => `w-full flex items-center pl-10 pr-3 py-2 rounded-lg text-sm transition-all ${childActive(c.to, children) ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" : "text-sidebar-foreground hover:bg-sidebar-accent/60"}`}>
                   {c.label}
                 </NavLink>
               ))}
@@ -248,7 +261,7 @@ export default function AppShell({ onSchedule }: { onSchedule?: (student?: strin
                     <DropdownMenuContent align="start" className="min-w-[10rem] rounded-lg">
                       {children.map((c) => (
                         <DropdownMenuItem key={c.to} asChild
-                          className={`cursor-pointer rounded-md px-3 py-2 text-sm focus:bg-muted ${location.pathname.startsWith(c.to) ? "text-primary font-semibold focus:text-primary" : "text-foreground focus:text-foreground"}`}>
+                          className={`cursor-pointer rounded-md px-3 py-2 text-sm focus:bg-muted ${childActive(c.to, children) ? "text-primary font-semibold focus:text-primary" : "text-foreground focus:text-foreground"}`}>
                           <NavLink to={c.to}>{c.label}</NavLink>
                         </DropdownMenuItem>
                       ))}

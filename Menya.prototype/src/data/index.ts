@@ -1544,26 +1544,26 @@ export function getTutorSessionCount(tutorId: number): number {
 // Seed roll calls — a tutor takes one of these per in-person session for an
 // entire grade or course at once, rather than per individual student.
 export const attendanceSessions: AttendanceSession[] = [
-  { id: 1, tutorId: 1, scope: "course", course: "Algebra", date: "2026-06-16", createdAt: "2026-06-16T15:35:00Z",
+  { id: 1, tutorId: 1, scope: "course", course: "Algebra", date: "2026-06-16", createdAt: "2026-06-16T15:35:00Z", tutorCheckedInAt: "2026-06-16T15:52:00",
     entries: [{ studentId: 1, status: "present" }, { studentId: 6, status: "present" }] },
   // Linked via sessionId to the seeded in-person Session records above (ids 12/13/16/19)
   // so a tutor's Session History and Attendance page tell the same story, with real
   // per-student notes rather than a single placeholder line.
-  { id: 2, tutorId: 1, scope: "grade", grades: [7], date: "2026-08-10", sessionId: 12, createdAt: "2026-08-10T20:05:00Z",
+  { id: 2, tutorId: 1, scope: "grade", grades: [7], date: "2026-08-10", sessionId: 12, createdAt: "2026-08-10T20:05:00Z", tutorCheckedInAt: "2026-08-10T17:48:00",
     entries: [
       { studentId: 1, status: "present", notes: "Picked up simplifying radicals quickly today — ready for the next problem set." },
       { studentId: 5, status: "present", notes: "Needed a refresher on combining like terms before joining the group activity." },
     ] },
   { id: 3, tutorId: 3, scope: "course", course: "Pre-Alg", date: "2026-06-16", createdAt: "2026-06-16T16:32:00Z",
     entries: [{ studentId: 3, status: "present" }, { studentId: 7, status: "absent" }] },
-  { id: 4, tutorId: 4, scope: "grade", grades: [8], date: "2026-08-12", sessionId: 13, createdAt: "2026-08-12T20:02:00Z",
+  { id: 4, tutorId: 4, scope: "grade", grades: [8], date: "2026-08-12", sessionId: 13, createdAt: "2026-08-12T20:02:00Z", tutorCheckedInAt: "2026-08-12T17:51:00",
     entries: [
       { studentId: 2, status: "present", notes: "Still mixing up signs when distributing negatives — flagged for extra practice." },
       { studentId: 6, status: "present", notes: "Confidently walked his table group through the word problems today." },
     ] },
-  { id: 5, tutorId: 5, scope: "course", course: "Calculus", date: "2026-06-19", createdAt: "2026-06-19T17:03:00Z",
+  { id: 5, tutorId: 5, scope: "course", course: "Calculus", date: "2026-06-19", createdAt: "2026-06-19T17:03:00Z", tutorCheckedInAt: "2026-06-19T16:47:00",
     entries: [{ studentId: 2, status: "present" }, { studentId: 6, status: "absent" }, { studentId: 8, status: "present" }] },
-  { id: 6, tutorId: 2, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-19", sessionId: 16, createdAt: "2026-08-19T20:04:00Z",
+  { id: 6, tutorId: 2, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-19", sessionId: 16, createdAt: "2026-08-19T20:04:00Z", tutorCheckedInAt: "2026-08-19T17:55:00",
     entries: [
       { studentId: 4, status: "absent", notes: "Absent — family conflict per parent text. Needs a catch-up before next week's group." },
       { studentId: 8, status: "present", notes: "Engaged well but ran out of time on the last two problems; assign as homework." },
@@ -1575,12 +1575,12 @@ export const attendanceSessions: AttendanceSession[] = [
     ] },
   // Francoise (tutorId 5) — the default tutor login — linked to her High School
   // sessions (ids 14/15).
-  { id: 8, tutorId: 5, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-10", sessionId: 14, createdAt: "2026-08-10T20:07:00Z",
+  { id: 8, tutorId: 5, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-10", sessionId: 14, createdAt: "2026-08-10T20:07:00Z", tutorCheckedInAt: "2026-08-10T17:44:00",
     entries: [
       { studentId: 9,  status: "present", notes: "Confident with limits, but still mixing up removable vs. non-removable discontinuities." },
       { studentId: 10, status: "present", notes: "Nailed today's related-rates problems — ready to move ahead of the group." },
     ] },
-  { id: 9, tutorId: 5, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-17", sessionId: 15, createdAt: "2026-08-17T20:08:00Z",
+  { id: 9, tutorId: 5, scope: "grade", grades: [9, 10, 11, 12], date: "2026-08-17", sessionId: 15, createdAt: "2026-08-17T20:08:00Z", tutorCheckedInAt: "2026-08-17T17:53:00",
     entries: [
       { studentId: 9,  status: "present", notes: "Seemed distracted today — worth checking in before next session." },
       { studentId: 10, status: "absent",  notes: "Absent — college info session conflict, per email." },

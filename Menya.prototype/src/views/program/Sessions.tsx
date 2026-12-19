@@ -1,11 +1,12 @@
 import { Fragment, useMemo, useState } from "react";
-import { Navigate, useParams } from "react-router";
+import { Navigate, NavLink, useParams } from "react-router";
 import { Download, CalendarClock, ChevronRight, ChevronDown, X } from "lucide-react";
 import type { Session, AttendanceScope } from "../../types";
 import CourseTag from "../../components/CourseTag";
 import SessionStatusPill from "../../components/SessionStatusPill";
 import ReassignTutorModal from "../../components/ReassignTutorModal";
 import FilterSelect from "../../components/FilterSelect";
+import { checkedInTime } from "../../components/KioskWelcome";
 import { useSessions } from "../../context/SessionsContext";
 import { useTutors } from "../../context/TutorsContext";
 import { useAttendance } from "../../context/AttendanceContext";
@@ -61,13 +62,29 @@ function Tabs<K extends string>({ tabs, value, onChange, label }: {
   );
 }
 
-// Program > Attendance. Two pages, like the tutor's: In-person (the group
-// roll calls tutors log, with an export) and Online (every online session,
-// where a tutor can be reassigned).
+// Program > Students > Attendance. Two tabs, like the tutor's two pages:
+// In-person (the group roll calls tutors log, with an export) and Online
+// (every online session, where a tutor can be reassigned).
 export default function Sessions() {
   const { mode } = useParams<{ mode: string }>();
-  if (mode !== "in-person" && mode !== "online") return <Navigate to="/program/attendance/in-person" replace />;
-  return mode === "online" ? <OnlineSessions /> : <InPersonAttendance />;
+  if (mode !== "in-person" && mode !== "online") return <Navigate to="/program/students/attendance/in-person" replace />;
+  return (
+    <>
+      <div className="px-6 pt-5 max-w-screen-xl mx-auto">
+        <nav className="flex gap-1 border-b border-border" aria-label="Attendance">
+          {([["in-person", "In-person"], ["online", "Online"]] as const).map(([key, label]) => (
+            <NavLink key={key} to={`/program/students/attendance/${key}`}
+              className={({ isActive }) => `px-4 py-2 text-sm font-semibold rounded-t-lg transition-colors -mb-px border-b-2 ${
+                isActive ? "border-primary text-primary bg-primary/5" : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+      {mode === "online" ? <OnlineSessions /> : <InPersonAttendance />}
+    </>
+  );
 }
 
 function InPersonAttendance() {
@@ -163,7 +180,7 @@ function InPersonAttendance() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-foreground">Roll calls</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Group roll calls tutors log by grade or course. Open one to see who was there.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Filled in as students and tutors check in, then confirmed by the tutor. Open one to see who was there.</p>
           </div>
           <button onClick={exportAttendanceCsv} disabled={filteredAttendance.length === 0}
             className="flex items-center gap-2 border border-border text-foreground text-sm font-medium px-3.5 py-2 rounded-lg hover:bg-muted transition-colors disabled:opacity-40 disabled:pointer-events-none">
@@ -231,8 +248,30 @@ function InPersonAttendance() {
                           <span className="font-mono">{fmtDay(rollCall.date)}</span>
                         </button>
                       </td>
-                      <td className="px-3 py-2 font-medium text-foreground whitespace-nowrap">{attendanceSessionLabel(rollCall)}</td>
-                      <td className="px-3 py-2 font-mono text-xs text-foreground">{presentCount}/{rollCall.entries.length}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <p className="font-medium text-foreground">{attendanceSessionLabel(rollCall)}</p>
+                        {/* The tutor, and when they checked in at the front desk */}
+                        {(() => {
+                          const t = getTutorById(tutors, rollCall.tutorId);
+                          return (
+                            <p className="text-[11px] text-muted-foreground">
+                              {t ? `${t.firstName} ${t.lastName}` : "Unassigned tutor"}
+                              {" · "}
+                              {rollCall.tutorCheckedInAt
+                                ? <span className="text-emerald-700 dark:text-emerald-300">checked in {checkedInTime(rollCall.tutorCheckedInAt)}</span>
+                                : "no tutor check-in"}
+                            </p>
+                          );
+                        })()}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs text-foreground">
+                        {presentCount}/{rollCall.entries.length}
+                        {rollCall.fromCheckIn && (
+                          <span className={`${pill} ml-2 font-sans text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-200`} title="From the classroom check-in; the tutor hasn't confirmed it yet">
+                            Check-in only
+                          </span>
+                        )}
+                      </td>
                       <td className="pl-3 pr-5 py-2 text-right"><span className={`${pill} font-mono ${rateCls(rate)}`}>{rate}%</span></td>
                     </tr>
                     {isOpen && (
@@ -245,6 +284,7 @@ function InPersonAttendance() {
                                 <li key={e.studentId} className="flex items-center gap-3 py-1.5 text-sm">
                                   <span className="flex-1 min-w-0 truncate text-foreground">{student?.name ?? "Unknown"}</span>
                                   <span className="w-20 text-xs text-muted-foreground">{student ? `Grade ${student.grade}` : ""}</span>
+                                  <span className="w-32 text-xs text-muted-foreground">{e.checkedInAt ? `Checked in ${checkedInTime(e.checkedInAt)}` : ""}</span>
                                   <span className={`${pill} ${e.status === "present" ? presenceCls.present : presenceCls.absent}`}>
                                     {e.status === "present" ? "Present" : "Absent"}
                                   </span>

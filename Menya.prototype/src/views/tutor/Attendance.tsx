@@ -9,6 +9,7 @@ import { useTutors } from "../../context/TutorsContext";
 import { useAttendance } from "../../context/AttendanceContext";
 import { useRecurringSlots } from "../../context/RecurringSlotsContext";
 import SessionTopicLinks from "../../components/tutor/SessionTopicLinks";
+import { checkedInTime } from "../../components/KioskWelcome";
 import { useSessionTopics, type SessionTopic } from "../../hooks/useSessionTopics";
 import { attendanceRate, getTutorById, CURRENT_TUTOR_ID } from "../../data";
 import {
@@ -70,6 +71,10 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
   const inProgress = !!online && !existing && !online.ended;
   const autoAbsent = !!online && !existing && online.ended;
   const isAuto = autoAbsent || !!existing?.auto;
+  // In-person, filled in only from the kiosks so far: the tutor still confirms it.
+  const checkInOnly = !online && !!existing?.fromCheckIn;
+  const checkedInCount = existing?.entries.filter((e) => e.checkedInAt).length ?? 0;
+  const checkedInAtFor = (id: number) => existing?.entries.find((e) => e.studentId === id)?.checkedInAt;
   const saved = savedDraft(roster, existing, autoAbsent ? "absent" : "present");
   const current = draft ?? saved;
   const unsaved = !!draft && !sameDraft(draft, saved);
@@ -81,7 +86,8 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
   const markAllPresent = () => onDraftChange({ ...current, marks: Object.fromEntries(roster.map((s) => [s.id, "present"])) as Record<number, AttendanceMark> });
 
   const handleSave = () => {
-    onSave(roster.map((s) => ({ studentId: s.id, status: current.marks[s.id] ?? "present", notes: current.notes[s.id]?.trim() || undefined })));
+    // Keep each student's kiosk check-in time on the saved record.
+    onSave(roster.map((s) => ({ studentId: s.id, status: current.marks[s.id] ?? "present", notes: current.notes[s.id]?.trim() || undefined, checkedInAt: checkedInAtFor(s.id) })));
     setExpanded(false);
   };
 
@@ -95,7 +101,9 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
         : autoAbsent ? <span className={absentPill} title="The student didn't join the video session">Absent</span>
         : existing!.entries.every((e) => e.status === "present") ? <span className={presentPill}>Present</span>
         : <span className={absentPill}>Absent</span>
-      ) : existing
+      ) : checkInOnly
+        ? <span className={`${pill} text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-200`} title="From the classroom check-in; not confirmed yet">{checkedInCount}/{roster.length} checked in</span>
+      : existing
         ? <span className={`${pill} ${rateCls(attendanceRate(existing.entries))}`}>{existing.entries.filter((e) => e.status === "present").length}/{existing.entries.length} present</span>
         : <span className={`${pill} text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200`}>Not logged</span>}
       {isAuto && (
@@ -138,10 +146,10 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
             aria-controls={`rollcall-${session.id}`}
             title={roster.length === 0 ? "No students found for this session" : undefined}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-40 disabled:pointer-events-none ${
-              expanded || existing || online ? "text-foreground border border-border hover:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/90"
+              expanded || (existing && !checkInOnly) || online ? "text-foreground border border-border hover:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/90"
             }`}
           >
-            {expanded ? "Close" : online ? "Review" : existing ? "Edit" : "Take attendance"}
+            {expanded ? "Close" : online || checkInOnly ? "Review" : existing ? "Edit" : "Take attendance"}
             {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>}
         </td>
@@ -155,6 +163,13 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
           {existing && loggedByTutor && loggedByTutor.id !== session.tutorId && (
             <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2">
               Logged by {loggedByTutor.firstName} {loggedByTutor.lastName}, visible to every tutor on this session.
+            </p>
+          )}
+          {checkInOnly && (
+            <p className="text-xs text-muted-foreground">
+              Filled in from the classroom check-in: {checkedInCount} of {roster.length} student{roster.length === 1 ? "" : "s"} checked themselves in
+              {existing?.tutorCheckedInAt ? <>, and you checked in at {checkedInTime(existing.tutorCheckedInAt)}</> : null}.
+              {" "}Mark anyone who came without checking in, then confirm.
             </p>
           )}
           {isAuto && (
@@ -181,7 +196,12 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
               const mark = current.marks[s.id] ?? "present";
               return (
                 <div key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1.5fr)] items-center gap-x-3 gap-y-2 px-3 py-2.5">
-                  <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
+                    {checkedInAtFor(s.id) && (
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300">Checked in at {checkedInTime(checkedInAtFor(s.id))}</p>
+                    )}
+                  </div>
                   {/* Two buttons, the chosen one filled: harder to mis-tap than a toggle */}
                   <div role="group" aria-label={`Attendance for ${s.name}`} className="inline-flex rounded-lg border border-border p-0.5">
                     {(["present", "absent"] as const).map((m) => (
@@ -212,7 +232,7 @@ function SessionRow({ session, dayISO, roster, existing, loggedByTutor, draft, o
             <span className="text-sm font-semibold text-foreground" aria-live="polite">{presentCount} of {roster.length} present</span>
             <button onClick={handleSave}
               className="flex items-center gap-1.5 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors">
-              <ClipboardCheck className="w-3.5 h-3.5" /> {existing || isAuto ? "Save changes" : "Save attendance"}
+              <ClipboardCheck className="w-3.5 h-3.5" /> {checkInOnly ? "Confirm attendance" : existing || isAuto ? "Save changes" : "Save attendance"}
             </button>
           </div>
         </div>
@@ -280,8 +300,9 @@ export default function TutorAttendance() {
     // Newest day first; within a day, in time order (1:00 PM before 5:00 PM).
     .sort((a, b) => (b.day ?? "").localeCompare(a.day ?? "") || clockMinutes(a.session.clock) - clockMinutes(b.session.clock))
     .map((r) => ({ ...r, existing: attendanceForSession(r.session, sessions, attendanceSessions) }));
-  const toLog = rows.filter((r) => !r.existing);
-  const logged = rows.filter((r) => r.existing);
+  // Check-in-only roll calls stay under "To log" until the tutor confirms them.
+  const toLog = rows.filter((r) => !r.existing || r.existing.fromCheckIn);
+  const logged = rows.filter((r) => r.existing && !r.existing.fromCheckIn);
 
   // Recurring slots that fall on today but don't yet have a session card above —
   // Program hasn't published a dated Session for this week's occurrence yet. Gives
@@ -301,7 +322,7 @@ export default function TutorAttendance() {
     const existing = attendanceForSession(session, sessions, attendanceSessions);
     const parsed = session.location === "in-person" ? parseGroupLabel(session.student, session.course) : undefined;
     if (existing) {
-      updateAttendanceSession({ ...existing, entries, auto: false });
+      updateAttendanceSession({ ...existing, entries, auto: false, fromCheckIn: false });
     } else {
       addAttendanceSession({
         tutorId,

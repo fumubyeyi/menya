@@ -106,7 +106,7 @@ export default function Dashboard() {
   // below — kept out of this row so the same numbers aren't shown twice.
   const kpis = [
     { label: "Students Enrolled", value: students.length, delta: "Current roster", Icon: Users, color: "#5E6B72", onClick: () => navigate("/program/students") },
-    { label: "Scheduled Sessions", value: sessions.length, delta: "In the program schedule", Icon: CalendarDays, color: "#5E6B72", onClick: () => navigate("/program/attendance/in-person") },
+    { label: "Scheduled Sessions", value: sessions.length, delta: "In the program schedule", Icon: CalendarDays, color: "#5E6B72", onClick: () => navigate("/program/students/attendance/in-person") },
     { label: "Active Tutors", value: tutors.length, delta: "In tutor directory", Icon: GraduationCap, color: "#5E6B72", onClick: () => navigate("/program/tutors") },
   ];
 
@@ -190,7 +190,7 @@ export default function Dashboard() {
           </div>
         </DashboardCard>
 
-        <DashboardCard title="Recent Activity" subtitle="Latest attendance logged by tutors." actionLabel="View all" onAction={() => navigate("/program/attendance/in-person")}>
+        <DashboardCard title="Recent Activity" subtitle="Latest attendance logged by tutors." actionLabel="View all" onAction={() => navigate("/program/students/attendance/in-person")}>
           {recentActivity.length === 0 ? (
             <EmptyRow message="No attendance logged yet." />
           ) : (

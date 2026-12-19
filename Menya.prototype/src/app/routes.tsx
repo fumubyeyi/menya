@@ -17,6 +17,7 @@ import ProgramSessions   from "../views/program/Sessions";
 import ProgramSchedule   from "../views/program/Schedule";
 import ProgramTutors     from "../views/program/Tutors";
 import TutorDetail       from "../views/program/TutorDetail";
+import ProgramTutorAttendance from "../views/program/TutorAttendance";
 import ProgramAlumni     from "../views/program/AlumniTracking";
 import AlumniDetail      from "../views/program/AlumniDetail";
 
@@ -65,14 +66,20 @@ export const router = createBrowserRouter([
               { index: true,            element: <Navigate to="dashboard" replace /> },
               { path: "dashboard",      Component: ProgramDashboard  },
               { path: "students",       Component: ProgramStudents   },
+              // Students > Attendance: two tabs, In-person and Online. Static
+              // paths outrank students/:id, so they never read as an id.
+              { path: "students/attendance",       element: <Navigate to="in-person" replace /> },
+              { path: "students/attendance/:mode", Component: ProgramSessions   },
               { path: "students/:id",   Component: StudentDetail     },
               { path: "curriculum",     Component: ProgramCurriculum },
-              // Attendance is two pages, In-person and Online (a menu in the top bar)
-              { path: "attendance",       element: <Navigate to="in-person" replace /> },
-              { path: "attendance/:mode", Component: ProgramSessions   },
-              { path: "sessions",         element: <Navigate to="../attendance/in-person" replace /> },
+              // Old Attendance addresses, from before it moved under Students.
+              { path: "attendance",       element: <Navigate to="/program/students/attendance/in-person" replace /> },
+              { path: "attendance/:mode", element: <Navigate to="/program/students/attendance/in-person" replace /> },
+              { path: "sessions",         element: <Navigate to="/program/students/attendance/in-person" replace /> },
               { path: "schedule",       Component: ProgramSchedule   },
               { path: "tutors",         Component: ProgramTutors     },
+              // Static path outranks tutors/:id, so it never reads as an id.
+              { path: "tutors/attendance", Component: ProgramTutorAttendance },
               { path: "tutors/:id",     Component: TutorDetail       },
               { path: "analytics",      element: <Navigate to="../dashboard" replace /> },
               { path: "alumni",           element: <Navigate to="insights" replace /> },

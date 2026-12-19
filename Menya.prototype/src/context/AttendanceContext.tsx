@@ -32,7 +32,7 @@ function demoWeekdayAttendance(): AttendanceSession[] {
     roster.map((s, i) => ({ studentId: s.id, status: oneAbsent && i === roster.length - 1 ? "absent" : "present" }));
   const base = { tutorId: CURRENT_TUTOR_ID, scope: "grade" as const, grades: DEMO_GRADE_BAND, createdAt: new Date().toISOString() };
   return [
-    { ...base, id: DEMO_TUESDAY_ID, date: mostRecentWeekdayISO(2), entries: entriesFor(false) },
+    { ...base, id: DEMO_TUESDAY_ID, date: mostRecentWeekdayISO(2), entries: entriesFor(false), tutorCheckedInAt: `${mostRecentWeekdayISO(2)}T15:50:00` },
     { ...base, id: DEMO_THURSDAY_ID, date: mostRecentWeekdayISO(4), entries: entriesFor(true) },
   ];
 }
@@ -56,7 +56,9 @@ function readAttendance(): AttendanceSession[] {
         // Saved before the seed gained a sessionId link, or before the grade
         // groups changed (e.g. grades [6, 7]): take the current seed copy.
         const oldBand = s.scope === "grade" && JSON.stringify(s.grades) !== JSON.stringify(seed.grades);
-        return (seed.sessionId !== undefined && s.sessionId === undefined) || oldBand ? seed : s;
+        if ((seed.sessionId !== undefined && s.sessionId === undefined) || oldBand) return seed;
+        // Saved before the seed gained sample tutor check-in times.
+        return s.tutorCheckedInAt || !seed.tutorCheckedInAt ? s : { ...s, tutorCheckedInAt: seed.tutorCheckedInAt };
       });
       const savedIds = new Set(saved.map((s: AttendanceSession) => s.id));
       const missingSeed = attendanceSessions.filter((s) => !savedIds.has(s.id));

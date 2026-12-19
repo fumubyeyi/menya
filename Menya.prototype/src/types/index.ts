@@ -72,6 +72,10 @@ export interface AttendanceSession {
   // Set when Menya marked this itself (online sessions: present if the student
   // joined the video session). Cleared once a tutor reviews and saves it.
   auto?: boolean;
+  // Set while an in-person roll call comes only from the kiosks (students who
+  // checked themselves in, or the tutor's own check-in). Cleared once the tutor
+  // reviews and saves it on their Attendance page.
+  fromCheckIn?: boolean;
   entries: AttendanceEntry[];
   createdAt: string;
   // Set when the tutor checked in at the entrance kiosk for this session —
